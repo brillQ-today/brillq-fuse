@@ -1,0 +1,169 @@
+<p align="center">
+  <img src="docs/banner.png" alt="brillQ Fuse" width="100%">
+</p>
+
+<p align="center">
+  <b>A circuit breaker for agents that loop or overspend.</b>
+</p>
+
+<p align="center">
+  <img alt="Python 3.10 or newer" src="https://img.shields.io/badge/python-3.10%2B-3776AB?logo=python&logoColor=white">
+  <a href="LICENSE"><img alt="Licence: Apache 2.0" src="https://img.shields.io/badge/licence-Apache%202.0-D22128?logo=apache&logoColor=white"></a>
+  <img alt="No dependencies" src="https://img.shields.io/badge/dependencies-none-2EA043">
+  <img alt="Tested on Linux, macOS and Windows" src="https://img.shields.io/badge/tested%20on-Linux%20%C2%B7%20macOS%20%C2%B7%20Windows-0969DA?logo=githubactions&logoColor=white">
+  <img alt="stops: loops · budgets · error streaks" src="https://img.shields.io/badge/stops-loops%20%C2%B7%20budgets%20%C2%B7%20error%20streaks-1B9AAA">
+</p>
+
+<p align="center">
+  <a href="#-what-it-does">What it does</a> ·
+  <a href="#-quick-start">Quick start</a> ·
+  <a href="#-usage">Usage</a> ·
+  <a href="#-replay-a-past-run">Replay a past run</a>
+</p>
+
+<p align="center">
+  <sub>Python library and command line tool by <a href="https://brillq.today">brillQ</a></sub>
+</p>
+
+## 💡 In plain words
+
+Agents fail expensively. A model asks for the same search again and again, two tools call each other in a circle, a job keeps answering "pending", a flaky API fails twenty times in a row, or the conversation grows until every call costs more than the last. Most frameworks only count steps, so a run like that can burn a large budget before anyone notices.
+
+brillQ Fuse is a circuit breaker for agent runs. It watches every model call and tool call and stops the run as soon as a rule is broken: a budget for tokens, cost, time or steps, the same call repeated with the same arguments, a cycle, a call that keeps returning the same result, or a streak of errors. Checks run before the expensive call where possible, so the wasted call is never made, and sub-agents can share one budget.
+
+Use it in every agent that runs unattended. A recorded run can be replayed to see where the fuse would have stopped it and how much that would have saved.
+
+## ✨ What it does
+
+The rules:
+
+| Rule | Trips when |
+|---|---|
+| token budgets | input, output or total tokens exceed the limit |
+| cost budget | the cost from your price table exceeds the limit |
+| time budget | the run takes longer than the limit |
+| steps | the next model call would exceed the number of allowed calls |
+| tool calls | the next tool call would exceed the total or the limit for that tool |
+| context size | one call sends more input tokens than allowed |
+| identical calls | the same tool would run again with the same arguments too many times |
+| cycles | a sequence such as `open -> close -> open -> close` repeats |
+| no progress | the same call returns the same result several times in a row |
+| error streak | tools fail several times in a row |
+
+Budget and loop checks run **before** a call where possible, so the expensive call is not made. A child fuse gives each sub-agent its own limits while all of them count toward one shared budget.
+
+## 🚀 Quick start
+
+<p align="center">
+  <img src="docs/demo.gif" alt="brillq-fuse demo: the command is typed, then its real output appears" width="100%">
+</p>
+
+```bash
+pip install brillq-fuse
+brillq-fuse demo
+```
+
+That is all it takes to see it work. The demo runs in about a second on built-in sample data, with no API key, no network and no configuration, and the animation above shows its real output. The run is a recorded example with example prices; the savings are computed by replaying it. If the command is not found, `python -m brillq_fuse demo` does the same.
+
+## 📦 Install
+
+```bash
+pip install brillq-fuse
+```
+
+Python 3.10 or newer, no dependencies.
+
+Run `brillq-fuse` without arguments for an overview and `brillq-fuse --help` for every option. Output is coloured on a terminal (set `NO_COLOR=1` to switch that off). Wrong input gets a one-line message and exit code 2, not a traceback.
+
+## 📖 Usage
+
+```python
+from brillq_fuse import Fuse, FuseTripped, Limits
+
+fuse = Fuse(
+    Limits(max_total_tokens=200_000, max_cost=2.00, max_seconds=600, max_steps=40),
+    prices={"gpt-5*": (1.25, 10.00, 0.125)},  # example: input, output, cached input per 1M tokens
+)
+
+@fuse.tool
+def search(query: str) -> str:
+    ...
+
+try:
+    while not done:
+        fuse.before_llm()
+        response = client.responses.create(model="gpt-5", input=messages)
+        fuse.record_llm(response)               # usage is read from the response
+        ...                                     # run the tools the model asked for
+except FuseTripped as stop:
+    print(stop.trip.reason, stop.trip.message)  # for example "cycle", "cost"
+```
+
+Usage is read from OpenAI (Chat Completions and Responses), Anthropic, Gemini and Amazon Bedrock responses, as SDK objects or plain dicts, and normalized so that input tokens include cached tokens and output tokens include reasoning tokens. Prices are never built in, because they change: put the numbers from your provider's price list in the table, with glob patterns for model families.
+
+### Tools in any framework
+
+```python
+fuse.before_tool("send_email", {"to": "a@example.com"})   # may raise FuseTripped
+result = send_email(...)
+fuse.after_tool("send_email", {"to": "a@example.com"}, result)   # or error=exception
+```
+
+Call these two from the tool hooks of your agent framework, or decorate tool functions with `@fuse.tool`.
+
+### Shared budget for a team of agents
+
+```python
+team = Fuse(Limits(max_cost=5.00))
+researcher = team.child("researcher", Limits(max_steps=30))
+writer = team.child("writer", Limits(max_total_tokens=150_000))
+```
+
+### Tell the model its budget
+
+```python
+system_prompt += "\n" + fuse.budget_note()
+# Remaining budget for this task: 151,250 tokens, 1.12 in cost, 24 model calls. Plan to finish within it.
+```
+
+### Report instead of raising
+
+`Fuse(..., raise_on_trip=False, on_trip=callback)` records the trip and lets your code decide. `on_warn` is called once per budget when 80% (`warn_at`) is used. `fuse.report()` returns usage per model and per tool, cost, elapsed time and the trip.
+
+## ⏪ Replay a past run
+
+How much would the limits have saved? Replay a recorded run:
+
+```bash
+brillq-fuse replay run.jsonl --max-cost 1.5 --prices prices.json
+brillq-fuse replay trace.json --max-error-streak 3 --json   # OTLP JSON trace
+```
+
+```text
+13 events: 3 model calls, 3 tool calls, 3,300 tokens, cost 0.0042 up to the stop.
+Stopped at event 6: run: search returned the same result 3 times in a row.
+Avoided: 4 model calls, 3 tool calls, 4,400 tokens, cost 0.0056.
+```
+
+Input is either JSON Lines (`{"type": "llm", "model": ..., "usage": {...}}` and `{"type": "tool", "name": ..., "args": ..., "result": ..., "error": ...}`) or an OpenTelemetry trace exported as OTLP JSON with the GenAI semantic conventions.
+
+## 🤖 Agent Skill
+
+`skills/brillq-fuse/SKILL.md` teaches a coding agent to add a fuse to an agent loop and to choose sensible limits. Copy the folder into your agent's skills directory.
+
+## ⚠️ Limitations
+
+- Time is checked when an event is recorded; there is no background timer that interrupts a call in progress.
+- Loop rules compare tool arguments exactly (after JSON normalization). Arguments that differ only by a timestamp or a random id do not count as identical.
+- Token counts come from the provider's response. Streaming responses must be recorded once, with the final usage.
+
+## 📄 Licence
+
+Apache License 2.0. Copyright 2026 brillQ sp. z o.o.
+
+Contact: hello@brillq.today
+
+## 🔗 Links
+
+- [brillq.today](https://brillq.today)
+- [PyPI](https://pypi.org/project/brillq-fuse/)

@@ -1,0 +1,90 @@
+"""Command line interface: ``brillq-fuse replay`` a recorded run against budgets."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from pathlib import Path
+
+from . import __version__
+from ._console import echo, run_cli
+from .fuse import Limits, Prices
+from .replay import load_events, replay
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        prog="brillq-fuse",
+        description="Replay a recorded agent run (JSON Lines events or OTLP JSON traces) "
+        "against budgets and loop rules, and show where it would have stopped.",
+    )
+    parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
+    sub = parser.add_subparsers(dest="command", required=True)
+    sub.add_parser("demo", help="a short tour on built-in sample data, no setup needed")
+    cmd = sub.add_parser("replay", help="replay a recorded run")
+    cmd.add_argument("events", help="events file (.jsonl) or OTLP JSON trace, or - for stdin")
+    cmd.add_argument("--prices", help="JSON file: {\"model or pattern\": [input, output, cached_input]}")
+    cmd.add_argument("--max-total-tokens", type=int)
+    cmd.add_argument("--max-input-tokens", type=int)
+    cmd.add_argument("--max-output-tokens", type=int)
+    cmd.add_argument("--max-cost", type=float)
+    cmd.add_argument("--max-seconds", type=float)
+    cmd.add_argument("--max-steps", type=int)
+    cmd.add_argument("--max-tool-calls", type=int)
+    cmd.add_argument("--max-input-tokens-per-call", type=int)
+    cmd.add_argument("--max-identical-calls", type=int, default=4)
+    cmd.add_argument("--max-no-progress", type=int, default=3)
+    cmd.add_argument("--max-cycle-repeats", type=int, default=3)
+    cmd.add_argument("--max-error-streak", type=int, default=5)
+    cmd.add_argument("--json", action="store_true", help="print JSON")
+    return parser
+
+
+def _main(argv: list[str] | None = None) -> int:
+    args = build_parser().parse_args(argv)
+    try:
+        text = sys.stdin.read() if args.events == "-" else Path(args.events).read_text(encoding="utf-8")
+        prices = Prices.from_json(Path(args.prices).read_text(encoding="utf-8")) if args.prices else None
+        events = load_events(text)
+    except (OSError, ValueError) as error:
+        echo(f"brillq-fuse: {error}", file=sys.stderr)
+        return 2
+    limits = Limits(
+        max_total_tokens=args.max_total_tokens, max_input_tokens=args.max_input_tokens,
+        max_output_tokens=args.max_output_tokens, max_cost=args.max_cost,
+        max_seconds=args.max_seconds, max_steps=args.max_steps, max_tool_calls=args.max_tool_calls,
+        max_input_tokens_per_call=args.max_input_tokens_per_call,
+        max_identical_calls=args.max_identical_calls or None,
+        max_no_progress=args.max_no_progress or None,
+        max_cycle_repeats=args.max_cycle_repeats or None,
+        max_error_streak=args.max_error_streak or None,
+    )
+    result = replay(events, limits, prices)
+    if args.json:
+        echo(json.dumps(result.__dict__, indent=2, default=str))
+        return 1 if result.stopped_at is not None else 0
+    used = result.used
+    echo(f"{result.events} events: {used['steps']} model calls, {used['tool_calls']} tool calls, "
+          f"{used['usage']['total_tokens']:,} tokens, cost {used['cost']:.4f} up to the stop.")
+    if result.stopped_at is None:
+        echo("The run stays within every limit.")
+        return 0
+    echo(f"Stopped at event {result.stopped_at + 1}: {result.trip['message']}.")
+    saved = result.saved
+    echo(f"Avoided: {saved['model_calls']} model calls, {saved['tool_calls']} tool calls, "
+          f"{saved['total_tokens']:,} tokens, cost {saved['cost']:.4f}.")
+    if used["unpriced_models"]:
+        echo("No price for: " + ", ".join(used["unpriced_models"]))
+    return 1
+
+
+def main(argv: list[str] | None = None) -> int:
+    """Entry point: welcome screen without arguments, the demo, and messages instead of tracebacks."""
+    from . import demo
+
+    return run_cli(_main, "brillq-fuse", argv, intro=demo.intro, demo=demo.run)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

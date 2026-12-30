@@ -10,9 +10,11 @@
 <p align="center"><b>A circuit breaker for AI agents that loop or overspend.</b></p>
 
 <p align="center">
+  <a href="https://github.com/brillQ824/brillq-fuse/actions/workflows/ci.yml"><img alt="Status of the tests on Linux, macOS and Windows" src="https://img.shields.io/github/actions/workflow/status/brillQ824/brillq-fuse/ci.yml?branch=main&style=flat-square&labelColor=2A2F35&logo=github&logoColor=white&label=tests%20on%20Linux%20%C2%B7%20macOS%20%C2%B7%20Windows"></a>
+  <a href="https://github.com/brillQ824/brillq-fuse/tree/coverage"><img alt="Share of the code that the tests run" src="https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2FbrillQ824%2Fbrillq-fuse%2Fcoverage%2Fbadge.json&style=flat-square&labelColor=2A2F35"></a>
+  <br>
   <img alt="Python 3.10 or newer" src="https://img.shields.io/badge/python-3.10%2B-C9971C?style=flat-square&labelColor=2A2F35&logo=python&logoColor=white">
   <img alt="No dependencies" src="https://img.shields.io/badge/dependencies-none-C9971C?style=flat-square&labelColor=2A2F35">
-  <img alt="Tested on Linux, macOS and Windows" src="https://img.shields.io/badge/tested%20on-Linux%20%C2%B7%20macOS%20%C2%B7%20Windows-C9971C?style=flat-square&labelColor=2A2F35">
   <img alt="stops: loops · budgets · error streaks" src="https://img.shields.io/badge/stops-loops%20%C2%B7%20budgets%20%C2%B7%20error%20streaks-C9971C?style=flat-square&labelColor=2A2F35">
   <a href="LICENSE"><img alt="Licence: Apache 2.0" src="https://img.shields.io/badge/licence-Apache%202.0-C9971C?style=flat-square&labelColor=2A2F35"></a>
 </p>
@@ -39,7 +41,7 @@
 ## 🚀 Quick start
 
 ```bash
-pip install brillq-fuse
+pip install git+https://github.com/brillQ824/brillq-fuse
 brillq-fuse demo
 ```
 
@@ -113,7 +115,7 @@ Budget and loop checks run **before** a call where possible, so the expensive ca
 ## 📦 Install
 
 ```bash
-pip install brillq-fuse
+pip install git+https://github.com/brillQ824/brillq-fuse
 ```
 
 Python 3.10 or newer, no dependencies.
@@ -230,4 +232,3 @@ Contact: hello@brillq.today
 ## 🔗 Links
 
 - [brillq.today](https://brillq.today)
-- [PyPI](https://pypi.org/project/brillq-fuse/)

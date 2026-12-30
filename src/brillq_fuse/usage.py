@@ -1,7 +1,8 @@
 """Token usage read from responses of different model providers.
 
 Providers count differently. OpenAI includes cached tokens in the input
-count and reasoning tokens in the output count. Anthropic and Amazon Bedrock
+count and reasoning tokens in the output count; some providers with the same
+format report reasoning tokens next to the output, which the total shows. Anthropic and Amazon Bedrock
 report cache reads and cache writes next to ``input_tokens``. Gemini reports
 thinking tokens next to ``candidates_token_count``. :func:`read_usage`
 turns all of them into one :class:`Usage` where ``input_tokens`` is every
@@ -46,8 +47,8 @@ def _get(obj: Any, *names: str) -> Any:
 
 def _int(value: Any) -> int:
     try:
-        return int(value or 0)
-    except (TypeError, ValueError):
+        return max(0, int(value or 0))
+    except (TypeError, ValueError, OverflowError):
         return 0
 
 
@@ -74,10 +75,11 @@ def read_usage(response: Any) -> Usage | None:
     if usage is None:
         usage = data
     usage = _as_mapping(usage)
-    if usage is None:
-        return None
+    if usage is None or isinstance(usage, Usage):
+        return usage
 
-    if _get(usage, "prompt_token_count") is not None or _get(usage, "promptTokenCount") is not None:
+    if any(_get(usage, name) is not None for name in ("prompt_token_count", "promptTokenCount", "candidates_token_count",
+                                                      "candidatesTokenCount", "thoughtsTokenCount")):
         prompt = _int(_get(usage, "prompt_token_count") or _get(usage, "promptTokenCount"))
         tool_prompt = _int(_get(usage, "tool_use_prompt_token_count") or _get(usage, "toolUsePromptTokenCount"))
         candidates = _int(_get(usage, "candidates_token_count") or _get(usage, "candidatesTokenCount"))
@@ -86,12 +88,19 @@ def read_usage(response: Any) -> Usage | None:
         return Usage(prompt + tool_prompt, candidates + thoughts, cached, 0, thoughts)
 
     if _get(usage, "prompt_tokens") is not None or _get(usage, "completion_tokens") is not None:
+        prompt = _int(_get(usage, "prompt_tokens"))
+        completion = _int(_get(usage, "completion_tokens"))
+        reasoning = _int(_get(usage, "completion_tokens_details", "reasoning_tokens"))
+        if reasoning and _int(_get(usage, "total_tokens")) == prompt + completion + reasoning:
+            completion += reasoning
         return Usage(
-            _int(_get(usage, "prompt_tokens")),
-            _int(_get(usage, "completion_tokens")),
-            _int(_get(usage, "prompt_tokens_details", "cached_tokens")),
-            _int(_get(usage, "prompt_tokens_details", "cache_write_tokens")),
-            _int(_get(usage, "completion_tokens_details", "reasoning_tokens")),
+            prompt,
+            completion,
+            _int(_get(usage, "prompt_tokens_details", "cached_tokens") or _get(usage, "prompt_cache_hit_tokens")
+                 or _get(usage, "cached_tokens") or _get(usage, "cache_read_input_tokens")),
+            _int(_get(usage, "prompt_tokens_details", "cache_write_tokens")
+                 or _get(usage, "cache_creation_input_tokens")),
+            reasoning,
         )
 
     if _get(usage, "inputTokens") is not None:
@@ -113,9 +122,9 @@ def read_usage(response: Any) -> Usage | None:
         return Usage(
             _int(_get(usage, "input_tokens")),
             _int(_get(usage, "output_tokens")),
-            _int(_get(usage, "input_tokens_details", "cached_tokens")),
-            _int(_get(usage, "input_tokens_details", "cache_write_tokens")),
-            _int(_get(usage, "output_tokens_details", "reasoning_tokens")),
+            _int(_get(usage, "input_tokens_details", "cached_tokens") or _get(usage, "cached_input_tokens")),
+            _int(_get(usage, "input_tokens_details", "cache_write_tokens") or _get(usage, "cache_write_tokens")),
+            _int(_get(usage, "output_tokens_details", "reasoning_tokens") or _get(usage, "reasoning_tokens")),
         )
     return None
 

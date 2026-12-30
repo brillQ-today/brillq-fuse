@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+import warnings
 from pathlib import Path
 
 from . import __version__
@@ -44,9 +45,13 @@ def build_parser() -> argparse.ArgumentParser:
 def _main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     try:
-        text = sys.stdin.read() if args.events == "-" else Path(args.events).read_text(encoding="utf-8")
-        prices = Prices.from_json(Path(args.prices).read_text(encoding="utf-8")) if args.prices else None
-        events = load_events(text)
+        raw = sys.stdin.buffer.read() if args.events == "-" else Path(args.events).read_bytes()
+        prices = Prices(json.loads(Path(args.prices).read_bytes())) if args.prices else None
+        events = load_events(raw.decode(json.detect_encoding(raw)))
+        if not events:
+            raise ValueError(f"no model or tool calls recognised in {args.events}")
+        if args.max_cost is not None and prices is None:
+            raise ValueError("--max-cost needs --prices")
     except (OSError, ValueError) as error:
         echo(f"brillq-fuse: {error}", file=sys.stderr)
         return 2
@@ -60,23 +65,27 @@ def _main(argv: list[str] | None = None) -> int:
         max_cycle_repeats=args.max_cycle_repeats or None,
         max_error_streak=args.max_error_streak or None,
     )
-    result = replay(events, limits, prices)
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")  # what they say is printed below
+        result = replay(events, limits, prices)
     if args.json:
         echo(json.dumps(result.__dict__, indent=2, default=str))
         return 1 if result.stopped_at is not None else 0
     used = result.used
     echo(f"{result.events} events: {used['steps']} model calls, {used['tool_calls']} tool calls, "
-          f"{used['usage']['total_tokens']:,} tokens, cost {used['cost']:.4f} up to the stop.")
-    if result.stopped_at is None:
+          f"{used['usage']['total_tokens']:,} tokens, cost {used['cost']:.4f}{'' if result.trip is None else ' up to the stop'}.")
+    if result.stopped_at is None or result.trip is None:
         echo("The run stays within every limit.")
-        return 0
-    echo(f"Stopped at event {result.stopped_at + 1}: {result.trip['message']}.")
-    saved = result.saved
-    echo(f"Avoided: {saved['model_calls']} model calls, {saved['tool_calls']} tool calls, "
-          f"{saved['total_tokens']:,} tokens, cost {saved['cost']:.4f}.")
+    else:
+        echo(f"Stopped at event {result.stopped_at + 1}: {result.trip['message']}.")
+        saved = result.saved
+        echo(f"Avoided: {saved['model_calls']} model calls, {saved['tool_calls']} tool calls, "
+              f"{saved['total_tokens']:,} tokens, cost {saved['cost']:.4f}.")
     if used["unpriced_models"]:
         echo("No price for: " + ", ".join(used["unpriced_models"]))
-    return 1
+    if used["unmetered_calls"]:
+        echo(f"Model calls without usage: {used['unmetered_calls']}")
+    return 0 if result.stopped_at is None else 1
 
 
 def main(argv: list[str] | None = None) -> int:

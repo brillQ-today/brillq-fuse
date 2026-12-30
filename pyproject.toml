@@ -8,8 +8,8 @@ version = "0.1.0"
 description = "Circuit breaker for AI agents: stop a run on token, cost, time or step budgets, repeated tool calls, cycles, no progress and error streaks."
 readme = "README.md"
 requires-python = ">=3.10"
-license = "Apache-2.0"
-license-files = ["LICENSE"]
+license = "Apache-2.0 AND OFL-1.1"
+license-files = ["LICENSE", "src/brillq_fuse/assets/OFL.txt"]
 authors = [{ name = "brillQ sp. z o.o.", email = "hello@brillq.today" }]
 keywords = ["agents", "budget", "tokens", "cost", "loop detection", "circuit breaker", "llm", "guardrails"]
 classifiers = [
@@ -41,7 +41,7 @@ brillq-fuse = "brillq_fuse.cli:main"
 where = ["src"]
 
 [tool.setuptools.package-data]
-brillq_fuse = ["py.typed"]
+brillq_fuse = ["py.typed", "assets/*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

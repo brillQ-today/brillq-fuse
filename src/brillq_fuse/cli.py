@@ -9,7 +9,7 @@ import warnings
 from pathlib import Path
 
 from . import __version__
-from ._console import echo, run_cli
+from ._console import echo, report_option, run_cli, save_report
 from .fuse import Limits, Prices
 from .replay import load_events, replay
 
@@ -22,7 +22,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     sub = parser.add_subparsers(dest="command", required=True)
-    sub.add_parser("demo", help="a short tour on built-in sample data, no setup needed")
+    report_option(sub.add_parser("demo", help="a short tour on built-in sample data, no setup needed"))
     cmd = sub.add_parser("replay", help="replay a recorded run")
     cmd.add_argument("events", help="events file (.jsonl) or OTLP JSON trace, or - for stdin")
     cmd.add_argument("--prices", help="JSON file: {\"model or pattern\": [input, output, cached_input]}")
@@ -39,6 +39,7 @@ def build_parser() -> argparse.ArgumentParser:
     cmd.add_argument("--max-cycle-repeats", type=int, default=3)
     cmd.add_argument("--max-error-streak", type=int, default=5)
     cmd.add_argument("--json", action="store_true", help="print JSON")
+    report_option(cmd)
     return parser
 
 
@@ -68,6 +69,10 @@ def _main(argv: list[str] | None = None) -> int:
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")  # what they say is printed below
         result = replay(events, limits, prices)
+    if args.report:
+        from . import visual
+
+        save_report(args.report, visual.draw(result, events, prices), visual.report(result, events, prices))
     if args.json:
         echo(json.dumps(result.__dict__, indent=2, default=str))
         return 1 if result.stopped_at is not None else 0

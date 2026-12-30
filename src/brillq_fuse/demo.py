@@ -5,7 +5,20 @@ from __future__ import annotations
 import json
 
 from . import __version__
-from ._console import bad, bar, heading, ok, paint, say, table, title, try_it, verdict, welcome
+from ._console import (
+    bad,
+    bar,
+    heading,
+    ok,
+    paint,
+    save_report,
+    say,
+    table,
+    title,
+    try_it,
+    verdict,
+    welcome,
+)
 from .fuse import Limits, Prices
 from .replay import load_events, replay
 
@@ -39,7 +52,7 @@ def intro() -> int:
     return welcome(NAME, __version__, TAGLINE, COMMANDS)
 
 
-def run() -> int:
+def run(report: str | None = None) -> int:
     title(NAME, TAGLINE, "demo")
     say("A support agent was asked when order 77830 ships. The order is pending, so the agent")
     say(f"asks again. And again. {POLLS} times, each call re-reading a longer conversation.")
@@ -72,6 +85,10 @@ def run() -> int:
     say(paint("Computed by replaying the recorded events through the fuse; prices are example values.", "dim"))
     say("In a live agent the same rule raises FuseTripped before the wasted call is made, next to")
     say("budgets for tokens, cost, time and steps, and checks for cycles and error streaks.")
+    if report:
+        from . import visual
+
+        save_report(report, visual.draw(fused, events, prices), visual.report(fused, events, prices))
     try_it("brillq-fuse replay your-run.jsonl --max-no-progress 3 --max-cost 2 --prices prices.json",
            lead="Replay one of your own runs (JSON lines or an OTLP trace):")
     return 0

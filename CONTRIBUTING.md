@@ -61,6 +61,7 @@ GitHub runs the same checks for every pull request, on Linux with Python 3.10 to
 | [`replay.py`](src/brillq_fuse/replay.py) | Replaying a recorded run through a fuse: where would it have stopped, and what would it have saved? |
 | [`usage.py`](src/brillq_fuse/usage.py) | Token usage read from responses of different model providers |
 | [`visual.py`](src/brillq_fuse/visual.py) | The picture and the report of a replayed run: what was spent, where the fuse blew, what was never spent |
+| [`validation/`](validation) | measurements on data made by others |
 | [`skills/`](skills) | the skill that teaches coding agents to use the library |
 | [`tests/`](tests) | the tests; `test_console.py` and `test_report.py` are the same in every brillQ library |
 | `_console.py`, `_stage.py` | terminal output and drawing, the same files in all ten brillQ libraries: please open an issue before you change them |

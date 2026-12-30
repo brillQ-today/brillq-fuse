@@ -10,6 +10,7 @@ First public release.
 - Price tables with glob patterns and cached input and cache write prices.
 - Child fuses with a shared parent budget, warnings, flag mode, budget note for prompts, report.
 - `brillq-fuse replay` for JSON Lines event logs and OTLP JSON traces.
+- Measured on 8,551 recorded runs of tau-bench, tau2-bench and AgentDojo, and on loops that people marked (`validation/`).
 - Agent Skill in `skills/brillq-fuse`.
 - `brillq-fuse demo`: a tour on built-in sample data that needs no setup, and an overview when the command is run without arguments.
 - Coloured output on terminals (switched off by `NO_COLOR`), one-line messages instead of tracebacks for wrong input, and `python -m brillq_fuse` as a second way to start the tool.

@@ -12,6 +12,7 @@
 <p align="center">
   <a href="https://github.com/brillQ824/brillq-fuse/actions/workflows/ci.yml"><img alt="Status of the tests on Linux, macOS and Windows" src="https://img.shields.io/github/actions/workflow/status/brillQ824/brillq-fuse/ci.yml?branch=main&style=flat-square&labelColor=2A2F35&logo=github&logoColor=white&label=tests%20on%20Linux%20%C2%B7%20macOS%20%C2%B7%20Windows"></a>
   <a href="https://github.com/brillQ824/brillq-fuse/tree/coverage"><img alt="Share of the code that the tests run" src="https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2FbrillQ824%2Fbrillq-fuse%2Fcoverage%2Fbadge.json&style=flat-square&labelColor=2A2F35"></a>
+  <a href="validation/README.md"><img alt="Status of the measurement on data made by others" src="https://img.shields.io/github/actions/workflow/status/brillQ824/brillq-fuse/validation.yml?branch=main&style=flat-square&labelColor=2A2F35&logo=github&logoColor=white&label=measured%20on%20data%20of%20others"></a>
   <br>
   <img alt="Python 3.10 or newer" src="https://img.shields.io/badge/python-3.10%2B-C9971C?style=flat-square&labelColor=2A2F35&logo=python&logoColor=white">
   <img alt="No dependencies" src="https://img.shields.io/badge/dependencies-none-C9971C?style=flat-square&labelColor=2A2F35">
@@ -23,6 +24,7 @@
   <a href="#-quick-start">Quick start</a> ·
   <a href="#-every-result-is-a-picture">Pictures and reports</a> ·
   <a href="#-side-by-side">Side by side</a> ·
+  <a href="#-measured-on-data-made-by-others">Measured</a> ·
   <a href="#-usage">Usage</a> ·
   <a href="#-the-brillq-family">The brillQ family</a>
 </p>
@@ -85,6 +87,23 @@ brillq-fuse demo --report demo.html
 | Tells the model what is left | — | — | ✅ |
 | Shows what a limit would have saved on past runs | — | — | ✅ |
 
+## 📏 Measured on data made by others
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/measured-dark.svg">
+    <img src="docs/measured-light.svg" alt="24 of 100 tokens of failed runs come after its stop. Tokens of failed runs after the stop (1,920 runs of customer service agents): brillQ Fuse, default limits 24.1%, three equal calls in a row 8.0%. Failed runs stopped (3,670 runs from three collections): brillQ Fuse, default limits 6.4%, three equal calls in a row 3.5%. Successful runs stopped by mistake (4,881 runs from the same collections): brillQ Fuse, default limits 1.9%, three equal calls in a row 1.5%. Missed: runs that fail without going in circles, and repeats that are not exact." width="100%">
+  </picture>
+</p>
+
+[tau-bench](https://github.com/sierra-research/tau-bench), [tau2-bench](https://github.com/sierra-research/tau2-bench) and [AgentDojo](https://github.com/ethz-spylab/agentdojo) hold 8,551 recorded runs of real models that use tools, and say for every run whether it did its task. brillQ Fuse replayed them with its default limits.
+
+- **Runs that go in circles are few, and expensive.** Of the failed runs 6.4% are stopped. In tau2-bench, where the tokens were recorded, 24.1% of all tokens of failed runs come after the stop. A rule that waits for three equal calls in a row would save 8.0%.
+- **A repeat is not always a mistake.** Of the successful runs 1.9% are stopped too: the agent had repeated itself and would still have found its way. An agent that talks with people looks up the same record again and needs higher limits.
+- **What it misses** is every failed run that never repeats itself, and that is most of them. A fuse limits waste, it does not find wrong answers. More in [validation/README.md](validation/README.md).
+
+brillQ ran the measurement; the data and the labels are the work of others. [GitHub repeats it](https://github.com/brillQ824/brillq-fuse/actions/workflows/validation.yml) after every change of the code, and so can you: `python validation/run.py --check`. If you try the library on data of your own, [tell us what came out](https://github.com/brillQ824/brillq-fuse/issues/new?template=2-measurement.yml), good or bad.
+
 ## 💡 In plain words
 
 Agents fail expensively. A model asks for the same search again and again, two tools call each other in a circle, a job keeps answering "pending", a flaky API fails twenty times in a row, or the conversation grows until every call costs more than the last. Most frameworks only count steps, so a run like that can burn a large budget before anyone notices.
@@ -107,7 +126,7 @@ The rules:
 | context size | one call sends more input tokens than allowed |
 | identical calls | the same tool would run again with the same arguments too many times |
 | cycles | a sequence such as `open -> close -> open -> close` repeats |
-| no progress | the same call returns the same result several times in a row |
+| no progress | the same call returns the same result several times in a row, with no other call in between |
 | error streak | tools fail several times in a row |
 
 Budget and loop checks run **before** a call where possible, so the expensive call is not made. A child fuse gives each sub-agent its own limits while all of them count toward one shared budget.
@@ -230,6 +249,7 @@ Ten small tools for people who build with AI agents. Each works on its own, has 
 | **Tests** | [run on GitHub](https://github.com/brillQ824/brillq-fuse/actions/workflows/ci.yml) after every change and every week: Linux with Python 3.10 to 3.15, Windows and macOS with Python 3.13, together with checks of types and style |
 | **The family** | [one agent that uses all ten](https://github.com/brillQ824/brillQ/tree/main/integration): after every push this library [runs together with the nine others](https://github.com/brillQ824/brillq-fuse/actions/workflows/family.yml) |
 | **Coverage** | [a public page](https://github.com/brillQ824/brillq-fuse/tree/coverage) shows for every file which lines and branches the tests run |
+| **Validation** | [validation/](validation/README.md): the library measured on data and labels made by others, with what it misses; [repeated on GitHub](https://github.com/brillQ824/brillq-fuse/actions/workflows/validation.yml) after every change of the code |
 | **Security** | [SECURITY.md](SECURITY.md): what the library touches, its known limits, and how to report a vulnerability |
 | **Contributions** | [CONTRIBUTING.md](CONTRIBUTING.md): where to start, how to set up, and what we look for |
 | **Citation** | [CITATION.cff](CITATION.cff), also behind "Cite this repository" on GitHub |

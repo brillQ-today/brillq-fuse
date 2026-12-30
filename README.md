@@ -91,6 +91,8 @@ brillq-fuse demo --report demo.html
 
 <p align="center">
   <picture>
+    <source media="(max-width: 700px) and (prefers-color-scheme: dark)" srcset="docs/measured-phone-dark.svg">
+    <source media="(max-width: 700px)" srcset="docs/measured-phone-light.svg">
     <source media="(prefers-color-scheme: dark)" srcset="docs/measured-dark.svg">
     <img src="docs/measured-light.svg" alt="24 of 100 tokens of failed runs come after its stop. Tokens of failed runs after the stop (1,920 runs of customer service agents): brillQ Fuse, default limits 24.1%, three equal calls in a row 8.0%. Failed runs stopped (3,670 runs from three collections): brillQ Fuse, default limits 6.4%, three equal calls in a row 3.5%. Successful runs stopped by mistake (4,881 runs from the same collections): brillQ Fuse, default limits 1.9%, three equal calls in a row 1.5%. Missed: runs that fail without going in circles, and repeats that are not exact." width="100%">
   </picture>

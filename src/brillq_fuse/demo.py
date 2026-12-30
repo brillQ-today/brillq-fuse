@@ -58,6 +58,8 @@ def run() -> int:
 
     heading("The same run with one rule: stop when a call returns the same result 3 times in a row")
     used, saved = fused.used, fused.saved
+    if fused.stopped_at is None or fused.trip is None:
+        return 1
     ok(f"stopped at event {fused.stopped_at + 1} of {fused.events}: {fused.trip['message'].removeprefix('run: ')}")
     rows = [
         ("tokens", bar(used["usage"]["total_tokens"], total_tokens, good_high=False), f"{used['usage']['total_tokens']:,} of {total_tokens:,}"),

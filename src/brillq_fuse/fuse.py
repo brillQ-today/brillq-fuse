@@ -2,16 +2,21 @@
 
 from __future__ import annotations
 
+import asyncio
+import contextlib
 import fnmatch
 import functools
 import hashlib
+import inspect
 import json
 import threading
 import time
+import warnings
+import weakref
 from collections import Counter, deque
-from collections.abc import Callable, Mapping
+from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import asdict, dataclass, field
-from typing import Any, TypeVar
+from typing import Any, TypeVar, cast
 
 from .usage import Usage, read_model, read_usage
 
@@ -108,20 +113,59 @@ class FuseTripped(RuntimeError):
         self.trip = trip
 
 
+def _plain(value: Any) -> Any:
+    return sorted(map(str, value)) if isinstance(value, (set, frozenset)) else str(value)
+
+
 def _canonical(value: Any) -> str:
     try:
-        return json.dumps(value, sort_keys=True, default=str, ensure_ascii=False)
+        return json.dumps(value, sort_keys=True, default=_plain)
     except (TypeError, ValueError):
-        return repr(value)
-
-
-def signature(name: str, args: Any) -> str:
-    digest = hashlib.sha256(_canonical(args).encode("utf-8")).hexdigest()[:16]
-    return f"{name}:{digest}"
+        return ascii(value)
 
 
 def _digest(value: Any) -> str:
-    return hashlib.sha256(_canonical(value).encode("utf-8")).hexdigest()[:16]
+    return hashlib.sha256(_canonical(value).encode("ascii")).hexdigest()[:16]
+
+
+def signature(name: str, args: Any) -> str:
+    """Identifies a call. Arguments given as JSON text count the same as the object they describe."""
+    if isinstance(args, str) and args.lstrip()[:1] in ("{", "["):
+        with contextlib.suppress(ValueError):
+            args = json.loads(args)
+    return f"{name}:{_digest(args)}"
+
+
+def _shown(value: float) -> str:
+    return str(value) if isinstance(value, int) else f"{value:g}"
+
+
+def _ordinal(n: int) -> str:
+    ending = "th" if n % 100 in (11, 12, 13) else {1: "st", 2: "nd", 3: "rd"}.get(n % 10, "th")
+    return f"{n}{ending}"
+
+
+def _caller() -> asyncio.Task[Any] | threading.Thread:
+    """The asyncio task or the thread that is running."""
+    try:
+        return asyncio.current_task() or threading.current_thread()
+    except RuntimeError:
+        return threading.current_thread()
+
+
+def _arguments(func: Callable[..., Any], args: tuple[Any, ...], kwargs: dict[str, Any]) -> dict[str, Any]:
+    """The arguments of a call by name, so that f("x") and f(query="x") are the same call."""
+    try:
+        parameters = inspect.signature(func)
+        bound = parameters.bind(*args, **kwargs)
+    except (TypeError, ValueError):
+        return {"args": list(args), "kwargs": kwargs} if args else kwargs
+    bound.apply_defaults()
+    named = dict(bound.arguments)
+    for parameter in parameters.parameters.values():
+        if parameter.kind is parameter.VAR_KEYWORD:
+            named.update(named.pop(parameter.name))
+    return named
 
 
 def find_cycle(calls: list[str], max_length: int, repeats: int) -> tuple[list[str], int] | None:
@@ -145,6 +189,17 @@ def find_cycle(calls: list[str], max_length: int, repeats: int) -> tuple[list[st
     return None
 
 
+def _same_kind(func: F, start: Callable[..., Any]) -> F:
+    """``start`` as a coroutine function if ``func`` is one, with the name and signature of ``func``."""
+    if inspect.iscoroutinefunction(func):
+        @functools.wraps(func)
+        async def later(*args: Any, **kwargs: Any) -> Any:
+            return await start(*args, **kwargs)
+
+        return cast(F, later)
+    return cast(F, functools.wraps(func)(start))
+
+
 class Fuse:
     """Tracks one agent run and stops it when a limit is reached.
 
@@ -157,6 +212,10 @@ class Fuse:
     A child fuse (:meth:`child`) has its own limits and loop rules, and its
     usage also counts toward the budgets of its parent, so a team of agents
     shares one budget.
+
+    A fuse may be used from several threads and asyncio tasks. Calls that have
+    started and not finished count toward the limits on calls, so calls made at
+    the same time cannot pass a limit together.
     """
 
     def __init__(
@@ -179,20 +238,29 @@ class Fuse:
         self.on_trip = on_trip
         self.clock = clock
         self.parent = parent
+        if self.limits.max_cost is not None and self.prices is None:
+            raise ValueError("max_cost needs a price table: pass prices={\"model or pattern\": (input, output)}")
         self.started = clock()
         self.usage = Usage()
         self.cost = 0.0
         self.unpriced_models: set[str] = set()
+        self.unmetered_calls = 0  # model calls without readable usage
         self.steps = 0
         self.tool_calls = 0
         self.per_tool: Counter[str] = Counter()
         self.per_model: dict[str, Usage] = {}
-        self.calls: deque[str] = deque(maxlen=500)
-        self.results: dict[str, deque[str]] = {}
+        self.calls: deque[str] = deque(maxlen=max(500, self.limits.max_cycle_length * (self.limits.max_cycle_repeats or 0)))
         self.error_streak = 0
+        self._seen: Counter[str] = Counter()  # finished calls by signature
+        self._open: Counter[str] = Counter()  # started calls by signature
+        self._open_tools: Counter[str] = Counter()  # started calls by tool
+        self._planned: weakref.WeakSet[Any] = weakref.WeakSet()  # tasks and threads in a model call
+        self._last: tuple[str, str] | None = None  # signature and result of the last call
+        self._repeats = 0
         self.trip: Trip | None = None
         self.warned: set[str] = set()
-        self._lock = threading.RLock()
+        # One lock for a whole team: a call is checked against every budget and counted in one step.
+        self._lock: threading.RLock = parent._lock if parent is not None else threading.RLock()
 
     def child(self, name: str, limits: Limits | None = None) -> Fuse:
         """A fuse for a sub-agent whose usage also counts for this fuse."""
@@ -200,7 +268,8 @@ class Fuse:
                     on_warn=self.on_warn, on_trip=self.on_trip, clock=self.clock, parent=self)
 
     def _chain(self) -> list[Fuse]:
-        chain, node = [], self
+        chain: list[Fuse] = []
+        node: Fuse | None = self
         while node is not None:
             chain.append(node)
             node = node.parent
@@ -208,7 +277,8 @@ class Fuse:
 
     @property
     def tripped(self) -> bool:
-        return self.trip is not None
+        """Whether this fuse or one whose budget it shares has tripped."""
+        return any(node.trip is not None for node in self._chain())
 
     @property
     def elapsed(self) -> float:
@@ -235,7 +305,7 @@ class Fuse:
         if limit is None:
             return
         if value > limit or (planned and value >= limit):
-            self._fire(Trip(key, f"{self.name}: {what} {value:g} reached the limit {limit:g}", value, limit))
+            self._fire(Trip(key, f"{self.name}: {what} {_shown(value)} reached the limit {_shown(limit)}", value, limit))
         elif self.on_warn and key not in self.warned and value >= self.limits.warn_at * limit:
             self.warned.add(key)
             self.on_warn(key, value, limit)
@@ -250,44 +320,70 @@ class Fuse:
         self._over("output_tokens", self.usage.output_tokens, lim.max_output_tokens, "output tokens", planned_llm)
         self._over("total_tokens", self.usage.total_tokens, lim.max_total_tokens, "total tokens", planned_llm)
         self._over("cost", round(self.cost, 6), lim.max_cost, "cost", planned_llm)
-        self._over("steps", self.steps, lim.max_steps, "model calls", planned_llm)
-        self._over("tool_calls", self.tool_calls, lim.max_tool_calls, "tool calls", planned_tool)
+        self._over("steps", self.steps + (self._others() if planned_llm else 0), lim.max_steps, "model calls", planned_llm)
+        started = sum(self._open.values()) if planned_tool else 0
+        self._over("tool_calls", self.tool_calls + started, lim.max_tool_calls, "tool calls", planned_tool)
+
+    def _others(self) -> int:
+        """Model calls that other tasks or threads have started. One task or thread waits for one call at
+        a time, so an attempt that failed and is repeated counts once."""
+        me = _caller()
+        return sum(1 for other in self._planned if other is not me
+                   and (other.is_alive() if isinstance(other, threading.Thread) else not other.done()))
 
     def check(self) -> None:
         """Check every budget, including running time, on this fuse and its parents."""
-        for node in self._chain():
-            with node._lock:
+        with self._lock:
+            for node in self._chain():
                 node._budgets()
 
     # ------------------------------------------------------------------ model calls
 
     def before_llm(self) -> None:
         """Call before a model call: trips if a budget has no room left for it."""
-        for node in self._chain():
-            with node._lock:
+        with self._lock:
+            chain = self._chain()
+            for node in chain:
                 node._budgets(planned_llm=True)
+            for node in chain:
+                node._planned.add(_caller())
+
+    def _llm_ended(self) -> None:
+        with self._lock:
+            for node in self._chain():
+                node._planned.discard(_caller())
 
     def record_llm(self, response: Any = None, *, usage: Usage | Mapping[str, Any] | None = None,
                    model: str | None = None) -> Usage:
         """Add one model call. ``response`` may be an SDK response object or its dict."""
-        read = usage if isinstance(usage, Usage) else read_usage(usage if usage is not None else response)
-        read = read or Usage()
+        found = usage if isinstance(usage, Usage) else read_usage(usage if usage is not None else response)
+        read = found or Usage()
         model = model or read_model(response)
-        chain = self._chain()
-        for node in chain:
-            with node._lock:
+        key = model or "unknown"
+        unpriced = False
+        with self._lock:
+            chain = self._chain()
+            self._llm_ended()
+            for node in chain:
                 node.steps += 1
                 node.usage = node.usage + read
-                key = model or "unknown"
+                node.unmetered_calls += found is None
                 node.per_model[key] = node.per_model.get(key, Usage()) + read
                 if node.prices is not None:
                     price = node.prices.find(model)
                     if price is None:
+                        unpriced = unpriced or (node.limits.max_cost is not None and key not in node.unpriced_models)
                         node.unpriced_models.add(key)
                     else:
                         node.cost += price.cost(read)
-        for node in chain:
-            with node._lock:
+            unmetered = found is None and any(node.unmetered_calls == 1 and node._metered() for node in chain)
+            if unmetered:
+                warnings.warn("a model call has no usage that can be read, so it does not count toward the token "
+                              "and cost budgets; pass usage=", RuntimeWarning, stacklevel=2)
+            if unpriced:
+                warnings.warn(f"no price for the model {key}, so its calls do not count toward the cost budget",
+                              RuntimeWarning, stacklevel=2)
+            for node in chain:
                 per_call = node.limits.max_input_tokens_per_call
                 if per_call is not None and read.input_tokens > per_call:
                     node._fire(Trip("input_tokens_per_call",
@@ -296,112 +392,164 @@ class Fuse:
                 node._budgets()
         return read
 
+    def _metered(self) -> bool:
+        lim = self.limits
+        return any(limit is not None for limit in (lim.max_input_tokens, lim.max_output_tokens, lim.max_total_tokens,
+                                                   lim.max_input_tokens_per_call, lim.max_cost))
+
     # ------------------------------------------------------------------ tool calls
 
     def _loops(self, name: str, sig: str) -> None:
         lim = self.limits
         planned = [*self.calls, sig]
         if lim.max_identical_calls is not None:
-            same = planned.count(sig)
+            same = self._seen[sig] + self._open[sig] + 1
             if same > lim.max_identical_calls:
                 self._fire(Trip("identical_calls",
-                                f"{self.name}: {name} would run a {same}th time with the same arguments",
+                                f"{self.name}: {name} would run a {_ordinal(same)} time with the same arguments",
                                 same, lim.max_identical_calls, {"tool": name}))
         if lim.max_cycle_repeats is not None:
             cycle = find_cycle(planned, lim.max_cycle_length, lim.max_cycle_repeats)
             if cycle is not None:
                 pattern, count = cycle
-                names = [p.split(":", 1)[0] for p in pattern]
+                names = [p.rpartition(":")[0] for p in pattern]
                 self._fire(Trip("cycle", f"{self.name}: the calls {' -> '.join(names)} repeat {count} times",
                                 count, lim.max_cycle_repeats, {"pattern": names}))
-        limit = lim.max_calls_per_tool.get(name)
-        if limit is not None and self.per_tool[name] + 1 > limit:
-            self._fire(Trip("calls_per_tool", f"{self.name}: {name} would run more than {limit} times",
-                            self.per_tool[name] + 1, limit, {"tool": name}))
 
     def before_tool(self, name: str, args: Any = None) -> None:
-        """Call before running a tool. Trips if the call would exceed a budget or repeat a loop."""
+        """Call before running a tool. Trips if the call would exceed a budget or repeat a loop.
+
+        Every call that is let through has to be closed with :meth:`after_tool`: until then it counts as running."""
         sig = signature(name, args)
-        for depth, node in enumerate(self._chain()):
-            with node._lock:
+        with self._lock:
+            chain = self._chain()
+            for node in chain:
                 node._budgets(planned_tool=True)
-                if depth == 0:
+                if node is self:
                     node._loops(name, sig)
-                else:
-                    limit = node.limits.max_calls_per_tool.get(name)
-                    if limit is not None and node.per_tool[name] + 1 > limit:
-                        node._fire(Trip("calls_per_tool", f"{node.name}: {name} would run more than {limit} times",
-                                        node.per_tool[name] + 1, limit, {"tool": name}))
+                limit = node.limits.max_calls_per_tool.get(name)
+                count = node.per_tool[name] + node._open_tools[name] + 1
+                if limit is not None and count > limit:
+                    node._fire(Trip("calls_per_tool", f"{node.name}: {name} would run more than {limit} times",
+                                    count, limit, {"tool": name}))
+            for node in chain:
+                node._open[sig] += 1
+                node._open_tools[name] += 1
+
+    def _tool_ended(self, name: str, sig: str) -> None:
+        with self._lock:
+            for node in self._chain():
+                for running, key in ((node._open, sig), (node._open_tools, name)):
+                    running[key] -= 1
+                    if running[key] <= 0:
+                        del running[key]
 
     def after_tool(self, name: str, args: Any = None, result: Any = None,
                    error: BaseException | str | None = None) -> None:
         """Call after a tool ran, with its result or its error."""
         sig = signature(name, args)
-        chain = self._chain()
-        for node in chain:
-            with node._lock:
+        outcome = (sig, _digest({"error": str(error)} if error is not None else result))
+        with self._lock:
+            chain = self._chain()
+            self._tool_ended(name, sig)
+            for node in chain:
                 node.tool_calls += 1
                 node.per_tool[name] += 1
-        with self._lock:
             self.calls.append(sig)
+            self._seen[sig] += 1
             lim = self.limits
             self.error_streak = self.error_streak + 1 if error is not None else 0
-            history = self.results.setdefault(sig, deque(maxlen=20))
-            history.append(_digest({"error": str(error)} if error is not None else result))
+            self._repeats = self._repeats + 1 if outcome == self._last else 1
+            self._last = outcome
             if lim.max_error_streak is not None and self.error_streak >= lim.max_error_streak:
                 self._fire(Trip("error_streak", f"{self.name}: {self.error_streak} tool errors in a row",
                                 self.error_streak, lim.max_error_streak, {"last_error": str(error)}))
             need = lim.max_no_progress
-            if need is not None and len(history) >= need:
-                same_result = len(set(list(history)[-need:])) == 1
-                same_call = list(self.calls)[-need:] == [sig] * need
-                if same_result and same_call:
-                    self._fire(Trip("no_progress",
-                                    f"{self.name}: {name} returned the same result {need} times in a row",
-                                    need, need, {"tool": name}))
-        for node in chain:
-            with node._lock:
+            if need is not None and self._repeats >= need:
+                self._fire(Trip("no_progress",
+                                f"{self.name}: {name} returned the same result {self._repeats} times in a row",
+                                self._repeats, need, {"tool": name}))
+            for node in chain:
                 node._budgets()
 
     def tool(self, func: F | None = None, *, name: str | None = None) -> Any:
-        """Decorator that guards a tool function with :meth:`before_tool` and :meth:`after_tool`."""
+        """Decorator that guards a tool function, plain or async, with :meth:`before_tool` and :meth:`after_tool`."""
 
         def wrap(fn: F) -> F:
             tool_name = name or fn.__name__
 
-            @functools.wraps(fn)
-            def wrapper(*args: Any, **kwargs: Any) -> Any:
-                call_args = {"args": list(args), "kwargs": kwargs} if args else kwargs
-                self.before_tool(tool_name, call_args)
-                try:
-                    result = fn(*args, **kwargs)
-                except FuseTripped:
-                    raise
-                except Exception as error:
+            def failed(call_args: Any, error: BaseException) -> None:
+                stopped = isinstance(error, FuseTripped) and self.tripped
+                if isinstance(error, Exception) and not stopped:
                     self.after_tool(tool_name, call_args, error=error)
+                else:  # cancelled, or this fuse is what stopped it
+                    self._tool_ended(tool_name, signature(tool_name, call_args))
+
+            async def finish(call_args: Any, running: Awaitable[Any]) -> Any:
+                try:
+                    result = await running
+                except BaseException as error:
+                    failed(call_args, error)
                     raise
                 self.after_tool(tool_name, call_args, result)
                 return result
 
-            return wrapper  # type: ignore[return-value]
+            def start(*args: Any, **kwargs: Any) -> Any:
+                call_args = _arguments(fn, args, kwargs)
+                self.before_tool(tool_name, call_args)
+                try:
+                    result = fn(*args, **kwargs)
+                except BaseException as error:
+                    failed(call_args, error)
+                    raise
+                if inspect.isawaitable(result):
+                    return finish(call_args, result)
+                self.after_tool(tool_name, call_args, result)
+                return result
+
+            return _same_kind(fn, start)
 
         return wrap(func) if func is not None else wrap
 
     def watch(self, func: F) -> F:
-        """Decorator for a function that calls a model: checks the budget first, then records usage."""
+        """Decorator for a function, plain or async, that calls a model: checks the budget first, then records usage."""
 
-        @functools.wraps(func)
-        def wrapper(*args: Any, **kwargs: Any) -> Any:
+        async def finish(running: Awaitable[Any], model: str | None) -> Any:
+            try:
+                response = await running
+            except BaseException:
+                self._llm_ended()
+                raise
+            self.record_llm(response, model=model)
+            return response
+
+        def start(*args: Any, **kwargs: Any) -> Any:
             self.before_llm()
-            response = func(*args, **kwargs)
+            try:
+                response = func(*args, **kwargs)
+            except BaseException:
+                self._llm_ended()
+                raise
+            if inspect.isawaitable(response):
+                return finish(response, kwargs.get("model"))
             self.record_llm(response, model=kwargs.get("model"))
             return response
 
-        return wrapper  # type: ignore[return-value]
+        return _same_kind(func, start)
 
     # ------------------------------------------------------------------ reporting
 
     def remaining(self) -> dict[str, float]:
+        """What is left of each budget: of this fuse, or of one it shares when less is left there."""
+        left: dict[str, float] = {}
+        with self._lock:
+            for node in self._chain():
+                for key, value in node._own_remaining().items():
+                    left[key] = min(value, left.get(key, value))
+        order = ("total_tokens", "input_tokens", "output_tokens", "cost", "seconds", "steps", "tool_calls")
+        return {key: left[key] for key in order if key in left}
+
+    def _own_remaining(self) -> dict[str, float]:
         lim = self.limits
         pairs = [
             ("total_tokens", self.usage.total_tokens, lim.max_total_tokens),
@@ -427,17 +575,20 @@ class Fuse:
         return "Remaining budget for this task: " + ", ".join(parts) + ". Plan to finish within it."
 
     def report(self) -> dict[str, Any]:
-        return {
-            "name": self.name,
-            "tripped": self.trip is not None,
-            "trip": asdict(self.trip) if self.trip else None,
-            "elapsed_seconds": round(self.elapsed, 3),
-            "usage": {**asdict(self.usage), "total_tokens": self.usage.total_tokens},
-            "cost": round(self.cost, 6),
-            "unpriced_models": sorted(self.unpriced_models),
-            "steps": self.steps,
-            "tool_calls": self.tool_calls,
-            "per_tool": dict(self.per_tool),
-            "per_model": {k: {**asdict(v), "total_tokens": v.total_tokens} for k, v in self.per_model.items()},
-            "warnings": sorted(self.warned),
-        }
+        with self._lock:
+            trip = next((node.trip for node in self._chain() if node.trip is not None), None)
+            return {
+                "name": self.name,
+                "tripped": trip is not None,
+                "trip": asdict(trip) if trip else None,
+                "elapsed_seconds": round(self.elapsed, 3),
+                "usage": {**asdict(self.usage), "total_tokens": self.usage.total_tokens},
+                "cost": round(self.cost, 6),
+                "unpriced_models": sorted(self.unpriced_models),
+                "unmetered_calls": self.unmetered_calls,
+                "steps": self.steps,
+                "tool_calls": self.tool_calls,
+                "per_tool": dict(self.per_tool),
+                "per_model": {k: {**asdict(v), "total_tokens": v.total_tokens} for k, v in self.per_model.items()},
+                "warnings": sorted(self.warned),
+            }

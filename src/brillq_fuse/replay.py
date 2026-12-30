@@ -102,8 +102,8 @@ def events_from_jsonl(lines: Iterable[str]) -> Iterator[Event]:
             continue
         try:
             item = json.loads(line)
-        except ValueError as error:
-            raise ValueError(f"line {number}: {error}") from None
+        except json.JSONDecodeError as error:
+            raise ValueError(f"line {number} is not valid JSON ({error.msg} at column {error.colno})") from None
         if not isinstance(item, dict):
             raise ValueError(f"line {number}: an event must be a JSON object")
         kind = item.get("type")

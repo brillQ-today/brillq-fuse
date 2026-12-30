@@ -224,7 +224,7 @@ def test_recordings_with_gaps_do_not_look_like_loops():
     assert replay(load_events(jsonl(*timed)), Limits(max_seconds=10)).trip["reason"] == "seconds"
 
 
-@pytest.mark.parametrize("text, message", [('{"type": "llm"}\n{x', "line 2"), ("[1]", "line 1: an event must be")])
+@pytest.mark.parametrize("text, message", [('{"type": "llm"}\n{x', "line 2 is not valid JSON"), ("[1]", "line 1: an event must be")])
 def test_a_broken_line_is_named(text, message):
     with pytest.raises(ValueError, match=message):
         load_events(text)

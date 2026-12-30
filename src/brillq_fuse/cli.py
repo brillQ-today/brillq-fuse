@@ -45,17 +45,13 @@ def build_parser() -> argparse.ArgumentParser:
 
 def _main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
-    try:
-        raw = sys.stdin.buffer.read() if args.events == "-" else Path(args.events).read_bytes()
-        prices = Prices(json.loads(Path(args.prices).read_bytes())) if args.prices else None
-        events = load_events(raw.decode(json.detect_encoding(raw)))
-        if not events:
-            raise ValueError(f"no model or tool calls recognised in {args.events}")
-        if args.max_cost is not None and prices is None:
-            raise ValueError("--max-cost needs --prices")
-    except (OSError, ValueError) as error:
-        echo(f"brillq-fuse: {error}", file=sys.stderr)
-        return 2
+    raw = sys.stdin.buffer.read() if args.events == "-" else Path(args.events).read_bytes()
+    prices = Prices(json.loads(Path(args.prices).read_bytes())) if args.prices else None
+    events = load_events(raw.decode(json.detect_encoding(raw)))
+    if not events:
+        raise ValueError(f"no model or tool calls recognised in {args.events}")
+    if args.max_cost is not None and prices is None:
+        raise ValueError("--max-cost needs --prices")
     limits = Limits(
         max_total_tokens=args.max_total_tokens, max_input_tokens=args.max_input_tokens,
         max_output_tokens=args.max_output_tokens, max_cost=args.max_cost,

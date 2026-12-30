@@ -31,3 +31,13 @@ compatibility: Requires Python 3.10+ and the brillq-fuse package (pip install br
 ## Checking the work
 
 Write a test that feeds the fuse a fake run with a loop (the same tool call with the same arguments) and confirm it raises `FuseTripped` with reason `identical_calls` or `cycle`.
+
+## Show the result to a person
+
+Save it as a page with a picture on top, one file that works offline, and give the person its path:
+
+```bash
+brillq-fuse replay run.jsonl --report run.html
+```
+
+A name ending in `.svg` saves the picture alone.

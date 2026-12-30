@@ -1,29 +1,87 @@
 <p align="center">
-  <img src="docs/banner.png" alt="brillQ Fuse" width="100%">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/result-dark.svg">
+    <img src="docs/result-light.svg" alt="Spending of a run that loops: the fuse blows at event 8 of 82 and 97% of the cost is never spent" width="100%">
+  </picture>
+</p>
+
+<h1 align="center">brillQ Fuse</h1>
+
+<p align="center"><b>A circuit breaker for AI agents that loop or overspend.</b></p>
+
+<p align="center">
+  <img alt="Python 3.10 or newer" src="https://img.shields.io/badge/python-3.10%2B-C9971C?style=flat-square&labelColor=2A2F35&logo=python&logoColor=white">
+  <img alt="No dependencies" src="https://img.shields.io/badge/dependencies-none-C9971C?style=flat-square&labelColor=2A2F35">
+  <img alt="Tested on Linux, macOS and Windows" src="https://img.shields.io/badge/tested%20on-Linux%20%C2%B7%20macOS%20%C2%B7%20Windows-C9971C?style=flat-square&labelColor=2A2F35">
+  <img alt="stops: loops · budgets · error streaks" src="https://img.shields.io/badge/stops-loops%20%C2%B7%20budgets%20%C2%B7%20error%20streaks-C9971C?style=flat-square&labelColor=2A2F35">
+  <a href="LICENSE"><img alt="Licence: Apache 2.0" src="https://img.shields.io/badge/licence-Apache%202.0-C9971C?style=flat-square&labelColor=2A2F35"></a>
 </p>
 
 <p align="center">
-  <b>A circuit breaker for agents that loop or overspend.</b>
-</p>
-
-<p align="center">
-  <img alt="Python 3.10 or newer" src="https://img.shields.io/badge/python-3.10%2B-3776AB?logo=python&logoColor=white">
-  <a href="LICENSE"><img alt="Licence: Apache 2.0" src="https://img.shields.io/badge/licence-Apache%202.0-D22128?logo=apache&logoColor=white"></a>
-  <img alt="No dependencies" src="https://img.shields.io/badge/dependencies-none-2EA043">
-  <img alt="Tested on Linux, macOS and Windows" src="https://img.shields.io/badge/tested%20on-Linux%20%C2%B7%20macOS%20%C2%B7%20Windows-0969DA?logo=githubactions&logoColor=white">
-  <img alt="stops: loops · budgets · error streaks" src="https://img.shields.io/badge/stops-loops%20%C2%B7%20budgets%20%C2%B7%20error%20streaks-1B9AAA">
-</p>
-
-<p align="center">
-  <a href="#-what-it-does">What it does</a> ·
   <a href="#-quick-start">Quick start</a> ·
+  <a href="#-every-result-is-a-picture">Pictures and reports</a> ·
+  <a href="#-side-by-side">Side by side</a> ·
   <a href="#-usage">Usage</a> ·
-  <a href="#-replay-a-past-run">Replay a past run</a>
+  <a href="#-the-brillq-family">The brillQ family</a>
 </p>
 
+<table>
+  <tr>
+    <td width="50%" valign="top"><b>🔌 Trips before the money is gone</b><br>Limits for tokens, cost, time, steps and tool calls, checked before the next call is made.</td>
+    <td width="50%" valign="top"><b>🔁 Sees loops, not only totals</b><br>The same call again, a cycle of calls, results that never change, tools that keep failing.</td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top"><b>👥 One budget for a whole team</b><br>Every sub-agent has its own limits, and all of them draw on one shared budget.</td>
+    <td width="50%" valign="top"><b>⏪ Replays yesterday</b><br>Run a recorded log or an OTLP trace through the fuse and see what it would have saved.</td>
+  </tr>
+</table>
+
+## 🚀 Quick start
+
+```bash
+pip install brillq-fuse
+brillq-fuse demo
+```
+
 <p align="center">
-  <sub>Python library and command line tool by <a href="https://brillq.today">brillQ</a></sub>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/demo-dark.svg">
+    <img src="docs/demo-light.svg" alt="brillq-fuse demo: the command is typed, then its real output appears" width="100%">
+  </picture>
 </p>
+
+The demo runs in about a second on built-in sample data, with no API key, no network and no configuration, and the animation shows its real output. The run is a recorded example with example prices; the savings are computed by replaying it. If the command is not found, `python -m brillq_fuse demo` does the same.
+
+## 🎨 Every result is a picture
+
+`--report FILE` saves the result as a page you can send to anyone: the animated picture first, then the details in tables. It is one file that works offline, runs no scripts, loads nothing and follows the light or dark setting of the reader. A name ending in `.svg` saves the picture alone, ready for a README or a pull request.
+
+```bash
+brillq-fuse replay run.jsonl --max-cost 0.75 --prices prices.json --report run.html
+brillq-fuse demo --report demo.html
+```
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/more-dark.svg">
+    <img src="docs/more-light.svg" alt="A second run, without a loop: 24 searches, each reading a longer conversation, stopped by a cost limit." width="100%">
+  </picture>
+</p>
+
+<p align="center"><sub>A second run, without a loop: 24 searches, each reading a longer conversation, stopped by a cost limit. Both pictures on this page are drawn by the tool from a real result.</sub></p>
+
+## 🆚 Side by side
+
+| | A step limit | A spending cap on the API key | brillQ Fuse |
+|---|:---:|:---:|:---:|
+| Stops a run that goes on forever | ✅ | ✅ | ✅ |
+| Limit for one run, not for the whole account | ✅ | — | ✅ |
+| Counts tokens and cost | — | ✅ | ✅ |
+| Notices repeated calls, cycles and no progress | — | — | ✅ |
+| Notices tools that fail again and again | — | — | ✅ |
+| Shared budget for sub-agents | — | — | ✅ |
+| Tells the model what is left | — | — | ✅ |
+| Shows what a limit would have saved on past runs | — | — | ✅ |
 
 ## 💡 In plain words
 
@@ -51,19 +109,6 @@ The rules:
 | error streak | tools fail several times in a row |
 
 Budget and loop checks run **before** a call where possible, so the expensive call is not made. A child fuse gives each sub-agent its own limits while all of them count toward one shared budget.
-
-## 🚀 Quick start
-
-<p align="center">
-  <img src="docs/demo.gif" alt="brillq-fuse demo: the command is typed, then its real output appears" width="100%">
-</p>
-
-```bash
-pip install brillq-fuse
-brillq-fuse demo
-```
-
-That is all it takes to see it work. The demo runs in about a second on built-in sample data, with no API key, no network and no configuration, and the animation above shows its real output. The run is a recorded example with example prices; the savings are computed by replaying it. If the command is not found, `python -m brillq_fuse demo` does the same.
 
 ## 📦 Install
 
@@ -159,9 +204,26 @@ Input is either JSON Lines (`{"type": "llm", "model": ..., "usage": {...}}` and 
 - Loop rules look at one fuse: a cycle between two sub-agents with a child fuse each is not detected.
 - Token counts come from the provider's response. Streaming responses must be recorded once, with the final usage.
 
+## 🧰 The brillQ family
+
+Ten small tools for people who build with AI agents. Each works on its own, has no dependencies and shows its result as a picture.
+
+| | |
+|---|---|
+| [brillQ Playbook](https://github.com/brillQ824/brillq-playbook) | ten skills that teach coding agents to build agent systems |
+| [brillQ Probe](https://github.com/brillQ824/brillq-probe) | an MCP server seen the way an agent sees it |
+| [brillQ Schema](https://github.com/brillQ824/brillq-schema) | one JSON Schema for every model provider |
+| [brillQ Digest](https://github.com/brillQ824/brillq-digest) | tables and time series in a few hundred tokens |
+| [brillQ Patch](https://github.com/brillQ824/brillq-patch) | applies the patches models actually write |
+| [brillQ Flow](https://github.com/brillQ824/brillq-flow) | stops prompt injection at the tool call |
+| [brillQ Ledger](https://github.com/brillQ824/brillq-ledger) | approvals, exactly-once actions and budgets |
+| **brillQ Fuse** | a circuit breaker for runs that loop or overspend |
+| [brillQ Signal](https://github.com/brillQ824/brillq-signal) | checks agent traces against the OpenTelemetry conventions |
+| [brillQ Culprit](https://github.com/brillQ824/brillq-culprit) | finds the step that broke a failed run |
+
 ## 📄 Licence
 
-Apache License 2.0. Copyright 2026 brillQ sp. z o.o.
+Apache License 2.0. Copyright 2026 brillQ sp. z o.o. The fonts in the reports (Poppins, Caveat, JetBrains Mono) are under the SIL Open Font License 1.1.
 
 Contact: hello@brillq.today
 

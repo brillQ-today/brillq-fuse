@@ -25,6 +25,7 @@ Budgets for tokens, cost and time are plain sums with limits that every user set
 - One event for each answer of the agent's model, one for each tool call of the agent, in the order of the recording. Calls that the simulated user of tau2-bench makes on its own device are left out.
 - Code that an agent writes and has executed counts as a call of the tool `python` with the code as its argument. In MAST a task given to another agent counts as a call with the task as its argument.
 - A result counts as an error when the recording says so (`error`, status `Error`), in tau-bench when it begins with "Error".
+- Many logs of MAST hold several attempts at the same task, each begun by a line "Initialized HyperAgent instance". Every attempt gets a fuse of its own, as it would in practice. The label is for the whole file, so the file counts as stopped when one attempt is.
 - Tokens are those of the recording. Where there are none, the input of a model call is estimated as the characters of everything before it, divided by four, and its output in the same way. Figures from estimates are marked as such.
 
 ## Measures

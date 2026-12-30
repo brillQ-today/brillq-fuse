@@ -88,7 +88,7 @@ SHIFTED = {"every loop limit one lower": shifted(-1, *SWEEP), "every loop limit 
 @dataclass
 class Run:
     source: str
-    group: str  # model and domain
+    group: str  # model and domain; in AgentDojo, with its 22 models, the suite
     task: str  # what decides the half
     name: str
     attempts: list[list[Event]]  # each with a fuse of its own; one, except in the logs of MAST
@@ -177,7 +177,7 @@ def from_agentdojo(directory: Path) -> Iterator[Run]:
                 chat.result(message.get("error") or text_of(message["content"]), message.get("error") is not None)
             else:
                 chat.text(text_of(message["content"]))
-        yield Run("AgentDojo", f"{directory.name}/{suite}", f"{suite}/{task}", f"{directory.name}/{suite}/{task}",
+        yield Run("AgentDojo", suite, f"{suite}/{task}", f"{directory.name}/{suite}/{task}",
                   [chat.events], success=run["utility"] is True, estimated=True)
 
 
@@ -431,6 +431,9 @@ def with_outcome(rows: list[dict[str, Any]]) -> dict[str, Any]:
         "work of the stopped failed runs after the stop, fuse": saved([row for row in bad if after_stop(row, "fuse")], "fuse"),
         "tokens are estimated": any(row["estimated"] for row in rows),
         "the step limit, in model calls": limit,
+        **{f"{part_name} runs stopped by the fuse, by group": {
+            group: share(sum(after_stop(row, "fuse") is not None for row in part if row["group"] == group), sum(row["group"] == group for row in part))
+            for group in sorted({row["group"] for row in rows})} for part_name, part in (("successful", good), ("failed", bad))},
         "reasons, successful runs": reasons(good), "reasons, failed runs": reasons(bad),
         "what the call at the stop returned, successful runs": reasons(good, "news"),
         "what the call at the stop returned, failed runs": reasons(bad, "news"),

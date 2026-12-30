@@ -99,7 +99,7 @@ except FuseTripped as stop:
     print(stop.trip.reason, stop.trip.message)  # for example "cycle", "cost"
 ```
 
-Usage is read from OpenAI (Chat Completions and Responses), Anthropic, Gemini and Amazon Bedrock responses, as SDK objects or plain dicts, and normalized so that input tokens include cached tokens and output tokens include reasoning tokens. Prices are never built in, because they change: put the numbers from your provider's price list in the table, with glob patterns for model families.
+Usage is read from OpenAI (Chat Completions and Responses), Anthropic, Gemini and Amazon Bedrock responses, as SDK objects or plain dicts, and normalized so that input tokens include cached tokens and output tokens include reasoning tokens. Prices are never built in, because they change: put the numbers from your provider's price list in the table, with glob patterns for model families. `max_cost` needs that table. A model without a price, or a response without usage, cannot count toward a budget: the fuse warns about it once and lists it in the report.
 
 ### Tools in any framework
 
@@ -109,12 +109,12 @@ result = send_email(...)
 fuse.after_tool("send_email", {"to": "a@example.com"}, result)   # or error=exception
 ```
 
-Call these two from the tool hooks of your agent framework, or decorate tool functions with `@fuse.tool`.
+Call these two from the tool hooks of your agent framework, or decorate tool functions, plain or async, with `@fuse.tool` (and the function that calls the model with `@fuse.watch`). A fuse can be used from several threads and asyncio tasks: a call that has started counts toward the limits on calls until `after_tool` closes it, so calls made at the same time cannot pass a limit together.
 
 ### Shared budget for a team of agents
 
 ```python
-team = Fuse(Limits(max_cost=5.00))
+team = Fuse(Limits(max_cost=5.00), prices={"gpt-5*": (1.25, 10.00, 0.125)})  # example prices
 researcher = team.child("researcher", Limits(max_steps=30))
 writer = team.child("writer", Limits(max_total_tokens=150_000))
 ```
@@ -155,6 +155,8 @@ Input is either JSON Lines (`{"type": "llm", "model": ..., "usage": {...}}` and 
 
 - Time is checked when an event is recorded; there is no background timer that interrupts a call in progress.
 - Loop rules compare tool arguments exactly (after JSON normalization). Arguments that differ only by a timestamp or a random id do not count as identical.
+- Token, cost and time budgets are checked before a call and again when it is recorded. One call, or several calls running at the same time, can go past them; the next call is stopped.
+- Loop rules look at one fuse: a cycle between two sub-agents with a child fuse each is not detected.
 - Token counts come from the provider's response. Streaming responses must be recorded once, with the final usage.
 
 ## 📄 Licence

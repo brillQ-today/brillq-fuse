@@ -15,7 +15,7 @@ compatibility: Requires Python 3.10+ and the brillq-fuse package (pip install br
    from brillq_fuse import Fuse, FuseTripped, Limits
    fuse = Fuse(Limits(max_total_tokens=200_000, max_steps=40, max_seconds=600))
    ```
-   Add `max_cost` only together with a price table taken from the provider's current price list. Never invent prices.
+   Add `max_cost` only together with a price table taken from the provider's current price list. Never invent prices. Without the table, `max_cost` is refused.
 3. Before every model call run `fuse.before_llm()`; after it run `fuse.record_llm(response)`.
 4. Around every tool call run `fuse.before_tool(name, args)` and `fuse.after_tool(name, args, result)` (or `error=exc`), or decorate tool functions with `@fuse.tool`.
 5. Catch `FuseTripped` at the top of the run. Stop the run, keep the partial result, and report `stop.trip.reason` and `stop.trip.message` to the user.

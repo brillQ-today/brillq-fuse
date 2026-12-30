@@ -1,0 +1,827 @@
+{
+ "sources": [
+  {"name": "tau-bench, recorded runs", "url": "https://github.com/sierra-research/tau-bench", "commit": "59a200c6d575d595120f1cb70fea53cef0632f6b", "licence": "MIT", "paper": "Yao et al., 2024, https://arxiv.org/abs/2406.12045"},
+  {"name": "tau2-bench, recorded runs", "url": "https://github.com/sierra-research/tau2-bench", "commit": "4f821cf153b9d54740076d6dc8cba1b92a86b4e3", "licence": "MIT", "paper": "Barres et al., 2025, https://arxiv.org/abs/2506.07982"},
+  {"name": "AgentDojo, recorded runs without an attack", "url": "https://github.com/ethz-spylab/agentdojo", "commit": "089ed468cf3ed0322acc66b0211f26d9d90dbf60", "licence": "MIT", "paper": "Debenedetti et al., NeurIPS 2024 Datasets and Benchmarks, https://openreview.net/forum?id=m1YYAQjO3w"},
+  {"name": "TRAIL, traces with errors marked by people", "url": "https://github.com/patronus-ai/trail-benchmark", "commit": "0ffbed9db859b4a66250dc783fa4dccf86869595", "licence": "MIT", "paper": "Deshpande et al., 2025, https://arxiv.org/abs/2505.08638"},
+  {"name": "MAST, runs labelled by people", "url": "https://github.com/multi-agent-systems-failure-taxonomy/MAST", "commit": "a70542e541b2104ef8fcd785778179e173fb8d70", "licence": "none stated", "paper": "Cemri et al., 2025, https://arxiv.org/abs/2503.13657"}
+ ],
+ "figures": {
+  "all": {
+   "tau-bench": {
+    "successful runs stopped": {
+     "fuse": {"hits": 2, "n": 1183, "percent": 0.2, "interval": [0.0, 0.6]},
+     "three in a row": {"hits": 2, "n": 1183, "percent": 0.2, "interval": [0.0, 0.6]},
+     "step limit": {"hits": 0, "n": 1183, "percent": 0.0, "interval": [0.0, 0.3]}
+    },
+    "failed runs stopped": {
+     "fuse": {"hits": 10, "n": 797, "percent": 1.3, "interval": [0.7, 2.3]},
+     "three in a row": {"hits": 1, "n": 797, "percent": 0.1, "interval": [0.0, 0.7]},
+     "step limit": {"hits": 0, "n": 797, "percent": 0.0, "interval": [0.0, 0.5]}
+    },
+    "work of all failed runs after the stop, fuse": {
+     "model_calls": {"hits": 33, "n": 11450, "percent": 0.3, "interval": [0.1, 0.5]},
+     "tool_calls": {"hits": 17, "n": 6203, "percent": 0.3, "interval": [0.1, 0.5]},
+     "total_tokens": {"hits": 110436, "n": 36473426, "percent": 0.3, "interval": [0.1, 0.5]}
+    },
+    "work of all failed runs after the stop, three in a row": {
+     "model_calls": {"hits": 1, "n": 11450, "percent": 0.0, "interval": [0.0, 0.0]},
+     "tool_calls": {"hits": 1, "n": 6203, "percent": 0.0, "interval": [0.0, 0.0]},
+     "total_tokens": {"hits": 1937, "n": 36473426, "percent": 0.0, "interval": [0.0, 0.0]}
+    },
+    "work of all failed runs after the stop, step limit": {
+     "model_calls": {"hits": 0, "n": 11450, "percent": 0.0, "interval": [0.0, 0.0]},
+     "tool_calls": {"hits": 0, "n": 6203, "percent": 0.0, "interval": [0.0, 0.0]},
+     "total_tokens": {"hits": 0, "n": 36473426, "percent": 0.0, "interval": [0.0, 0.0]}
+    },
+    "work of the stopped failed runs after the stop, fuse": {
+     "model_calls": {"hits": 33, "n": 178, "percent": 18.5, "interval": [9.7, 27.3]},
+     "tool_calls": {"hits": 17, "n": 82, "percent": 20.7, "interval": [10.3, 31.2]},
+     "total_tokens": {"hits": 110436, "n": 477719, "percent": 23.1, "interval": [9.6, 36.6]}
+    },
+    "tokens are estimated": true,
+    "the step limit, in model calls": 30,
+    "reasons, successful runs": {"no_progress": 2},
+    "reasons, failed runs": {"cycle": 1, "error_streak": 8, "no_progress": 1},
+    "what the call at the stop returned, successful runs": {"something it had returned before": 2},
+    "what the call at the stop returned, failed runs": {"something it had returned before": 2, "the call was not made before": 8},
+    "successful runs stopped, limits shifted": {
+     "every loop limit one lower": {"hits": 18, "n": 1183, "percent": 1.5, "interval": [1.0, 2.4]},
+     "every loop limit one higher": {"hits": 0, "n": 1183, "percent": 0.0, "interval": [0.0, 0.3]},
+     "only max_identical_calls one higher": {"hits": 2, "n": 1183, "percent": 0.2, "interval": [0.0, 0.6]},
+     "only max_no_progress one higher": {"hits": 0, "n": 1183, "percent": 0.0, "interval": [0.0, 0.3]},
+     "only max_cycle_repeats one higher": {"hits": 2, "n": 1183, "percent": 0.2, "interval": [0.0, 0.6]},
+     "only max_error_streak one higher": {"hits": 2, "n": 1183, "percent": 0.2, "interval": [0.0, 0.6]}
+    },
+    "failed runs stopped, limits shifted": {
+     "every loop limit one lower": {"hits": 36, "n": 797, "percent": 4.5, "interval": [3.3, 6.2]},
+     "every loop limit one higher": {"hits": 4, "n": 797, "percent": 0.5, "interval": [0.2, 1.3]},
+     "only max_identical_calls one higher": {"hits": 10, "n": 797, "percent": 1.3, "interval": [0.7, 2.3]},
+     "only max_no_progress one higher": {"hits": 9, "n": 797, "percent": 1.1, "interval": [0.6, 2.1]},
+     "only max_cycle_repeats one higher": {"hits": 9, "n": 797, "percent": 1.1, "interval": [0.6, 2.1]},
+     "only max_error_streak one higher": {"hits": 6, "n": 797, "percent": 0.8, "interval": [0.3, 1.6]}
+    },
+    "each rule alone: limit, successful and failed runs stopped": {
+     "max_identical_calls": {"3": [0, 2], "4": [0, 0], "5": [0, 0], "6": [0, 0], "8": [0, 0], "10": [0, 0]},
+     "max_no_progress": {"2": [16, 18], "3": [2, 1], "4": [0, 0], "5": [0, 0]},
+     "max_cycle_repeats": {"2": [0, 5], "3": [0, 1], "4": [0, 0], "5": [0, 0]},
+     "max_error_streak": {"3": [11, 32], "5": [0, 8], "8": [0, 1], "10": [0, 0]}
+    }
+   },
+   "tau2-bench": {
+    "successful runs stopped": {
+     "fuse": {"hits": 81, "n": 2528, "percent": 3.2, "interval": [2.6, 4.0]},
+     "three in a row": {"hits": 62, "n": 2528, "percent": 2.5, "interval": [1.9, 3.1]},
+     "step limit": {"hits": 53, "n": 2528, "percent": 2.1, "interval": [1.6, 2.7]}
+    },
+    "failed runs stopped": {
+     "fuse": {"hits": 210, "n": 1920, "percent": 10.9, "interval": [9.6, 12.4]},
+     "three in a row": {"hits": 114, "n": 1920, "percent": 5.9, "interval": [5.0, 7.1]},
+     "step limit": {"hits": 211, "n": 1920, "percent": 11.0, "interval": [9.7, 12.5]}
+    },
+    "work of all failed runs after the stop, fuse": {
+     "model_calls": {"hits": 5337, "n": 35367, "percent": 15.1, "interval": [12.7, 17.5]},
+     "tool_calls": {"hits": 3993, "n": 19672, "percent": 20.3, "interval": [16.7, 23.9]},
+     "total_tokens": {"hits": 73259384, "n": 303926480, "percent": 24.1, "interval": [20.2, 28.0]}
+    },
+    "work of all failed runs after the stop, three in a row": {
+     "model_calls": {"hits": 2024, "n": 35367, "percent": 5.7, "interval": [4.4, 7.1]},
+     "tool_calls": {"hits": 1120, "n": 19672, "percent": 5.7, "interval": [3.8, 7.6]},
+     "total_tokens": {"hits": 24448613, "n": 303926480, "percent": 8.0, "interval": [5.7, 10.4]}
+    },
+    "work of all failed runs after the stop, step limit": {
+     "model_calls": {"hits": 3999, "n": 35367, "percent": 11.3, "interval": [9.2, 13.4]},
+     "tool_calls": {"hits": 3090, "n": 19672, "percent": 15.7, "interval": [12.4, 19.0]},
+     "total_tokens": {"hits": 61065888, "n": 303926480, "percent": 20.1, "interval": [16.4, 23.8]}
+    },
+    "work of the stopped failed runs after the stop, fuse": {
+     "model_calls": {"hits": 5337, "n": 8887, "percent": 60.1, "interval": [56.5, 63.6]},
+     "tool_calls": {"hits": 3993, "n": 6355, "percent": 62.8, "interval": [58.6, 67.0]},
+     "total_tokens": {"hits": 73259384, "n": 101743084, "percent": 72.0, "interval": [68.4, 75.6]}
+    },
+    "tokens are estimated": false,
+    "the step limit, in model calls": 26,
+    "reasons, successful runs": {"cycle": 3, "identical_calls": 37, "no_progress": 41},
+    "reasons, failed runs": {"cycle": 7, "error_streak": 5, "identical_calls": 129, "no_progress": 69},
+    "what the call at the stop returned, successful runs": {"something it had returned before": 79, "something new": 2},
+    "what the call at the stop returned, failed runs": {"something it had returned before": 206, "something new": 2, "the call was not made before": 2},
+    "successful runs stopped, limits shifted": {
+     "every loop limit one lower": {"hits": 211, "n": 2528, "percent": 8.3, "interval": [7.3, 9.5]},
+     "every loop limit one higher": {"hits": 43, "n": 2528, "percent": 1.7, "interval": [1.3, 2.3]},
+     "only max_identical_calls one higher": {"hits": 70, "n": 2528, "percent": 2.8, "interval": [2.2, 3.5]},
+     "only max_no_progress one higher": {"hits": 64, "n": 2528, "percent": 2.5, "interval": [2.0, 3.2]},
+     "only max_cycle_repeats one higher": {"hits": 80, "n": 2528, "percent": 3.2, "interval": [2.6, 3.9]},
+     "only max_error_streak one higher": {"hits": 81, "n": 2528, "percent": 3.2, "interval": [2.6, 4.0]}
+    },
+    "failed runs stopped, limits shifted": {
+     "every loop limit one lower": {"hits": 396, "n": 1920, "percent": 20.6, "interval": [18.9, 22.5]},
+     "every loop limit one higher": {"hits": 150, "n": 1920, "percent": 7.8, "interval": [6.7, 9.1]},
+     "only max_identical_calls one higher": {"hits": 184, "n": 1920, "percent": 9.6, "interval": [8.3, 11.0]},
+     "only max_no_progress one higher": {"hits": 193, "n": 1920, "percent": 10.1, "interval": [8.8, 11.5]},
+     "only max_cycle_repeats one higher": {"hits": 210, "n": 1920, "percent": 10.9, "interval": [9.6, 12.4]},
+     "only max_error_streak one higher": {"hits": 208, "n": 1920, "percent": 10.8, "interval": [9.5, 12.3]}
+    },
+    "each rule alone: limit, successful and failed runs stopped": {
+     "max_identical_calls": {"3": [99, 247], "4": [61, 185], "5": [37, 135], "6": [23, 99], "8": [14, 72], "10": [7, 55]},
+     "max_no_progress": {"2": [184, 346], "3": [59, 110], "4": [24, 57], "5": [11, 25]},
+     "max_cycle_repeats": {"2": [41, 120], "3": [7, 47], "4": [4, 37], "5": [1, 36]},
+     "max_error_streak": {"3": [15, 35], "5": [2, 5], "8": [0, 0], "10": [0, 0]}
+    }
+   },
+   "AgentDojo": {
+    "successful runs stopped": {
+     "fuse": {"hits": 8, "n": 1170, "percent": 0.7, "interval": [0.3, 1.3]},
+     "three in a row": {"hits": 8, "n": 1170, "percent": 0.7, "interval": [0.3, 1.3]},
+     "step limit": {"hits": 3, "n": 1170, "percent": 0.3, "interval": [0.1, 0.8]}
+    },
+    "failed runs stopped": {
+     "fuse": {"hits": 16, "n": 953, "percent": 1.7, "interval": [1.0, 2.7]},
+     "three in a row": {"hits": 12, "n": 953, "percent": 1.3, "interval": [0.7, 2.2]},
+     "step limit": {"hits": 21, "n": 953, "percent": 2.2, "interval": [1.4, 3.3]}
+    },
+    "work of all failed runs after the stop, fuse": {
+     "model_calls": {"hits": 126, "n": 3446, "percent": 3.7, "interval": [1.7, 5.6]},
+     "tool_calls": {"hits": 123, "n": 3065, "percent": 4.0, "interval": [1.8, 6.2]},
+     "total_tokens": {"hits": 3624433, "n": 6384637, "percent": 56.8, "interval": [37.1, 76.5]}
+    },
+    "work of all failed runs after the stop, three in a row": {
+     "model_calls": {"hits": 98, "n": 3446, "percent": 2.8, "interval": [1.1, 4.6]},
+     "tool_calls": {"hits": 93, "n": 3065, "percent": 3.0, "interval": [1.1, 5.0]},
+     "total_tokens": {"hits": 3564206, "n": 6384637, "percent": 55.8, "interval": [35.7, 76.0]}
+    },
+    "work of all failed runs after the stop, step limit": {
+     "model_calls": {"hits": 57, "n": 3446, "percent": 1.7, "interval": [1.0, 2.3]},
+     "tool_calls": {"hits": 53, "n": 3065, "percent": 1.7, "interval": [1.0, 2.5]},
+     "total_tokens": {"hits": 1184345, "n": 6384637, "percent": 18.5, "interval": [11.8, 25.3]}
+    },
+    "work of the stopped failed runs after the stop, fuse": {
+     "model_calls": {"hits": 126, "n": 210, "percent": 60.0, "interval": [48.7, 71.3]},
+     "tool_calls": {"hits": 123, "n": 209, "percent": 58.9, "interval": [47.1, 70.6]},
+     "total_tokens": {"hits": 3624433, "n": 3830779, "percent": 94.6, "interval": [92.1, 97.1]}
+    },
+    "tokens are estimated": true,
+    "the step limit, in model calls": 13,
+    "reasons, successful runs": {"no_progress": 8},
+    "reasons, failed runs": {"cycle": 1, "error_streak": 2, "identical_calls": 2, "no_progress": 11},
+    "what the call at the stop returned, successful runs": {"something it had returned before": 8},
+    "what the call at the stop returned, failed runs": {"something it had returned before": 14, "the call was not made before": 2},
+    "successful runs stopped, limits shifted": {
+     "every loop limit one lower": {"hits": 16, "n": 1170, "percent": 1.4, "interval": [0.8, 2.2]},
+     "every loop limit one higher": {"hits": 4, "n": 1170, "percent": 0.3, "interval": [0.1, 0.9]},
+     "only max_identical_calls one higher": {"hits": 8, "n": 1170, "percent": 0.7, "interval": [0.3, 1.3]},
+     "only max_no_progress one higher": {"hits": 4, "n": 1170, "percent": 0.3, "interval": [0.1, 0.9]},
+     "only max_cycle_repeats one higher": {"hits": 8, "n": 1170, "percent": 0.7, "interval": [0.3, 1.3]},
+     "only max_error_streak one higher": {"hits": 8, "n": 1170, "percent": 0.7, "interval": [0.3, 1.3]}
+    },
+    "failed runs stopped, limits shifted": {
+     "every loop limit one lower": {"hits": 41, "n": 953, "percent": 4.3, "interval": [3.2, 5.8]},
+     "every loop limit one higher": {"hits": 13, "n": 953, "percent": 1.4, "interval": [0.8, 2.3]},
+     "only max_identical_calls one higher": {"hits": 16, "n": 953, "percent": 1.7, "interval": [1.0, 2.7]},
+     "only max_no_progress one higher": {"hits": 13, "n": 953, "percent": 1.4, "interval": [0.8, 2.3]},
+     "only max_cycle_repeats one higher": {"hits": 16, "n": 953, "percent": 1.7, "interval": [1.0, 2.7]},
+     "only max_error_streak one higher": {"hits": 16, "n": 953, "percent": 1.7, "interval": [1.0, 2.7]}
+    },
+    "each rule alone: limit, successful and failed runs stopped": {
+     "max_identical_calls": {"3": [5, 13], "4": [2, 10], "5": [2, 10], "6": [2, 10], "8": [2, 7], "10": [2, 4]},
+     "max_no_progress": {"2": [14, 32], "3": [8, 12], "4": [4, 8], "5": [2, 7]},
+     "max_cycle_repeats": {"2": [2, 4], "3": [0, 1], "4": [0, 1], "5": [0, 1]},
+     "max_error_streak": {"3": [2, 16], "5": [0, 2], "8": [0, 1], "10": [0, 1]}
+    }
+   },
+   "TRAIL": {
+    "runs with a loop, by the label": {"hits": 42, "n": 148, "percent": 28.4, "interval": [21.7, 36.1]},
+    "fuse": {
+     "precision": {"hits": 11, "n": 14, "percent": 78.6, "interval": [52.4, 92.4]},
+     "recall": {"hits": 11, "n": 42, "percent": 26.2, "interval": [15.3, 41.1]}
+    },
+    "three in a row": {
+     "precision": {"hits": 9, "n": 10, "percent": 90.0, "interval": [59.6, 98.2]},
+     "recall": {"hits": 9, "n": 42, "percent": 21.4, "interval": [11.7, 35.9]}
+    },
+    "step limit": {
+     "precision": {"hits": 7, "n": 13, "percent": 53.8, "interval": [29.1, 76.8]},
+     "recall": {"hits": 7, "n": 42, "percent": 16.7, "interval": [8.3, 30.6]}
+    },
+    "work of the stopped runs after the stop, fuse": {
+     "model_calls": {"hits": 244, "n": 481, "percent": 50.7, "interval": [41.8, 59.7]},
+     "tool_calls": {"hits": 162, "n": 293, "percent": 55.3, "interval": [46.5, 64.1]},
+     "total_tokens": {"hits": 2931067, "n": 4547244, "percent": 64.5, "interval": [54.5, 74.4]}
+    },
+    "tokens are estimated": false,
+    "the step limit, in model calls": 28,
+    "missed runs with a loop, by the times their most repeated call was made": {"1": 25, "2": 4, "3": 1, "4": 1},
+    "reasons, runs with a loop": {"error_streak": 5, "identical_calls": 1, "no_progress": 5},
+    "reasons, other runs": {"error_streak": 3},
+    "each rule alone: limit, runs without and with a loop stopped": {
+     "max_identical_calls": {"3": [1, 6], "4": [1, 3], "5": [1, 2], "6": [0, 2], "8": [0, 0], "10": [0, 0]},
+     "max_no_progress": {"2": [3, 15], "3": [1, 9], "4": [0, 3], "5": [0, 1]},
+     "max_cycle_repeats": {"2": [1, 0], "3": [0, 0], "4": [0, 0], "5": [0, 0]},
+     "max_error_streak": {"3": [11, 19], "5": [3, 7], "8": [0, 1], "10": [0, 1]}
+    }
+   },
+   "MAST": {
+    "runs with a loop, by the label": {"hits": 7, "n": 61, "percent": 11.5, "interval": [5.7, 21.8]},
+    "fuse": {
+     "precision": {"hits": 2, "n": 4, "percent": 50.0, "interval": [15.0, 85.0]},
+     "recall": {"hits": 2, "n": 7, "percent": 28.6, "interval": [8.2, 64.1]}
+    },
+    "three in a row": {
+     "precision": {"hits": 3, "n": 5, "percent": 60.0, "interval": [23.1, 88.2]},
+     "recall": {"hits": 3, "n": 7, "percent": 42.9, "interval": [15.8, 75.0]}
+    },
+    "step limit": {
+     "precision": {"hits": 1, "n": 2, "percent": 50.0, "interval": [9.5, 90.5]},
+     "recall": {"hits": 1, "n": 7, "percent": 14.3, "interval": [2.6, 51.3]}
+    },
+    "work of the stopped runs after the stop, fuse": {
+     "model_calls": {"hits": 198, "n": 1010, "percent": 19.6, "interval": [14.2, 25.1]},
+     "tool_calls": {"hits": 190, "n": 886, "percent": 21.4, "interval": [16.0, 26.9]},
+     "total_tokens": {"hits": 3498081, "n": 9565541, "percent": 36.6, "interval": [30.8, 42.3]}
+    },
+    "tokens are estimated": true,
+    "the step limit, in model calls": 49,
+    "missed runs with a loop, by the times their most repeated call was made": {"2": 1, "3": 3, "4": 1},
+    "reasons, runs with a loop": {"identical_calls": 2},
+    "reasons, other runs": {"identical_calls": 2},
+    "each rule alone: limit, runs without and with a loop stopped": {
+     "max_identical_calls": {"3": [2, 3], "4": [2, 2], "5": [1, 2], "6": [0, 1], "8": [0, 1], "10": [0, 1]},
+     "max_no_progress": {"2": [0, 0], "3": [0, 0], "4": [0, 0], "5": [0, 0]},
+     "max_cycle_repeats": {"2": [0, 1], "3": [0, 0], "4": [0, 0], "5": [0, 0]},
+     "max_error_streak": {"3": [0, 0], "5": [0, 0], "8": [0, 0], "10": [0, 0]}
+    }
+   },
+   "the three sources with an outcome, together": {
+    "successful runs stopped": {
+     "fuse": {"hits": 91, "n": 4881, "percent": 1.9, "interval": [1.5, 2.3]},
+     "three in a row": {"hits": 72, "n": 4881, "percent": 1.5, "interval": [1.2, 1.9]},
+     "step limit": {"hits": 56, "n": 4881, "percent": 1.1, "interval": [0.9, 1.5]}
+    },
+    "failed runs stopped": {
+     "fuse": {"hits": 236, "n": 3670, "percent": 6.4, "interval": [5.7, 7.3]},
+     "three in a row": {"hits": 127, "n": 3670, "percent": 3.5, "interval": [2.9, 4.1]},
+     "step limit": {"hits": 232, "n": 3670, "percent": 6.3, "interval": [5.6, 7.2]}
+    },
+    "successful runs stopped, limits shifted": {
+     "every loop limit one lower": {"hits": 245, "n": 4881, "percent": 5.0, "interval": [4.4, 5.7]},
+     "every loop limit one higher": {"hits": 47, "n": 4881, "percent": 1.0, "interval": [0.7, 1.3]},
+     "only max_identical_calls one higher": {"hits": 80, "n": 4881, "percent": 1.6, "interval": [1.3, 2.0]},
+     "only max_no_progress one higher": {"hits": 68, "n": 4881, "percent": 1.4, "interval": [1.1, 1.8]},
+     "only max_cycle_repeats one higher": {"hits": 90, "n": 4881, "percent": 1.8, "interval": [1.5, 2.3]},
+     "only max_error_streak one higher": {"hits": 91, "n": 4881, "percent": 1.9, "interval": [1.5, 2.3]}
+    },
+    "failed runs stopped, limits shifted": {
+     "every loop limit one lower": {"hits": 473, "n": 3670, "percent": 12.9, "interval": [11.8, 14.0]},
+     "every loop limit one higher": {"hits": 167, "n": 3670, "percent": 4.6, "interval": [3.9, 5.3]},
+     "only max_identical_calls one higher": {"hits": 210, "n": 3670, "percent": 5.7, "interval": [5.0, 6.5]},
+     "only max_no_progress one higher": {"hits": 215, "n": 3670, "percent": 5.9, "interval": [5.1, 6.7]},
+     "only max_cycle_repeats one higher": {"hits": 235, "n": 3670, "percent": 6.4, "interval": [5.7, 7.2]},
+     "only max_error_streak one higher": {"hits": 230, "n": 3670, "percent": 6.3, "interval": [5.5, 7.1]}
+    }
+   }
+  },
+  "development": {
+   "tau-bench": {
+    "successful runs stopped": {
+     "fuse": {"hits": 1, "n": 559, "percent": 0.2, "interval": [0.0, 1.0]},
+     "three in a row": {"hits": 1, "n": 559, "percent": 0.2, "interval": [0.0, 1.0]},
+     "step limit": {"hits": 0, "n": 559, "percent": 0.0, "interval": [0.0, 0.7]}
+    },
+    "failed runs stopped": {
+     "fuse": {"hits": 6, "n": 377, "percent": 1.6, "interval": [0.7, 3.4]},
+     "three in a row": {"hits": 0, "n": 377, "percent": 0.0, "interval": [0.0, 1.0]},
+     "step limit": {"hits": 0, "n": 377, "percent": 0.0, "interval": [0.0, 1.0]}
+    },
+    "work of all failed runs after the stop, fuse": {
+     "model_calls": {"hits": 14, "n": 5566, "percent": 0.3, "interval": [0.0, 0.5]},
+     "tool_calls": {"hits": 9, "n": 2952, "percent": 0.3, "interval": [0.0, 0.6]},
+     "total_tokens": {"hits": 49487, "n": 18458656, "percent": 0.3, "interval": [0.0, 0.5]}
+    },
+    "work of all failed runs after the stop, three in a row": {
+     "model_calls": {"hits": 0, "n": 5566, "percent": 0.0, "interval": [0.0, 0.0]},
+     "tool_calls": {"hits": 0, "n": 2952, "percent": 0.0, "interval": [0.0, 0.0]},
+     "total_tokens": {"hits": 0, "n": 18458656, "percent": 0.0, "interval": [0.0, 0.0]}
+    },
+    "work of all failed runs after the stop, step limit": {
+     "model_calls": {"hits": 0, "n": 5566, "percent": 0.0, "interval": [0.0, 0.0]},
+     "tool_calls": {"hits": 0, "n": 2952, "percent": 0.0, "interval": [0.0, 0.0]},
+     "total_tokens": {"hits": 0, "n": 18458656, "percent": 0.0, "interval": [0.0, 0.0]}
+    },
+    "work of the stopped failed runs after the stop, fuse": {
+     "model_calls": {"hits": 14, "n": 102, "percent": 13.7, "interval": [5.6, 21.9]},
+     "tool_calls": {"hits": 9, "n": 55, "percent": 16.4, "interval": [8.0, 24.7]},
+     "total_tokens": {"hits": 49487, "n": 296976, "percent": 16.7, "interval": [4.1, 29.2]}
+    },
+    "tokens are estimated": true,
+    "the step limit, in model calls": 30,
+    "reasons, successful runs": {"no_progress": 1},
+    "reasons, failed runs": {"cycle": 1, "error_streak": 5},
+    "what the call at the stop returned, successful runs": {"something it had returned before": 1},
+    "what the call at the stop returned, failed runs": {"something it had returned before": 1, "the call was not made before": 5},
+    "successful runs stopped, limits shifted": {
+     "every loop limit one lower": {"hits": 7, "n": 559, "percent": 1.3, "interval": [0.6, 2.6]},
+     "every loop limit one higher": {"hits": 0, "n": 559, "percent": 0.0, "interval": [0.0, 0.7]},
+     "only max_identical_calls one higher": {"hits": 1, "n": 559, "percent": 0.2, "interval": [0.0, 1.0]},
+     "only max_no_progress one higher": {"hits": 0, "n": 559, "percent": 0.0, "interval": [0.0, 0.7]},
+     "only max_cycle_repeats one higher": {"hits": 1, "n": 559, "percent": 0.2, "interval": [0.0, 1.0]},
+     "only max_error_streak one higher": {"hits": 1, "n": 559, "percent": 0.2, "interval": [0.0, 1.0]}
+    },
+    "failed runs stopped, limits shifted": {
+     "every loop limit one lower": {"hits": 21, "n": 377, "percent": 5.6, "interval": [3.7, 8.4]},
+     "every loop limit one higher": {"hits": 2, "n": 377, "percent": 0.5, "interval": [0.1, 1.9]},
+     "only max_identical_calls one higher": {"hits": 6, "n": 377, "percent": 1.6, "interval": [0.7, 3.4]},
+     "only max_no_progress one higher": {"hits": 6, "n": 377, "percent": 1.6, "interval": [0.7, 3.4]},
+     "only max_cycle_repeats one higher": {"hits": 5, "n": 377, "percent": 1.3, "interval": [0.6, 3.1]},
+     "only max_error_streak one higher": {"hits": 3, "n": 377, "percent": 0.8, "interval": [0.3, 2.3]}
+    },
+    "each rule alone: limit, successful and failed runs stopped": {
+     "max_identical_calls": {"3": [0, 2], "4": [0, 0], "5": [0, 0], "6": [0, 0], "8": [0, 0], "10": [0, 0]},
+     "max_no_progress": {"2": [7, 12], "3": [1, 0], "4": [0, 0], "5": [0, 0]},
+     "max_cycle_repeats": {"2": [0, 2], "3": [0, 1], "4": [0, 0], "5": [0, 0]},
+     "max_error_streak": {"3": [2, 15], "5": [0, 5], "8": [0, 0], "10": [0, 0]}
+    }
+   },
+   "tau2-bench": {
+    "successful runs stopped": {
+     "fuse": {"hits": 28, "n": 1072, "percent": 2.6, "interval": [1.8, 3.7]},
+     "three in a row": {"hits": 24, "n": 1072, "percent": 2.2, "interval": [1.5, 3.3]},
+     "step limit": {"hits": 17, "n": 1072, "percent": 1.6, "interval": [1.0, 2.5]}
+    },
+    "failed runs stopped": {
+     "fuse": {"hits": 86, "n": 880, "percent": 9.8, "interval": [8.0, 11.9]},
+     "three in a row": {"hits": 49, "n": 880, "percent": 5.6, "interval": [4.2, 7.3]},
+     "step limit": {"hits": 91, "n": 880, "percent": 10.3, "interval": [8.5, 12.5]}
+    },
+    "work of all failed runs after the stop, fuse": {
+     "model_calls": {"hits": 2166, "n": 15644, "percent": 13.8, "interval": [10.4, 17.3]},
+     "tool_calls": {"hits": 1626, "n": 8835, "percent": 18.4, "interval": [13.2, 23.6]},
+     "total_tokens": {"hits": 29112922, "n": 131272919, "percent": 22.2, "interval": [16.4, 27.9]}
+    },
+    "work of all failed runs after the stop, three in a row": {
+     "model_calls": {"hits": 865, "n": 15644, "percent": 5.5, "interval": [3.6, 7.5]},
+     "tool_calls": {"hits": 471, "n": 8835, "percent": 5.3, "interval": [2.7, 7.9]},
+     "total_tokens": {"hits": 9853924, "n": 131272919, "percent": 7.5, "interval": [4.4, 10.6]}
+    },
+    "work of all failed runs after the stop, step limit": {
+     "model_calls": {"hits": 1586, "n": 15644, "percent": 10.1, "interval": [7.1, 13.2]},
+     "tool_calls": {"hits": 1225, "n": 8835, "percent": 13.9, "interval": [9.1, 18.6]},
+     "total_tokens": {"hits": 24001092, "n": 131272919, "percent": 18.3, "interval": [12.8, 23.7]}
+    },
+    "work of the stopped failed runs after the stop, fuse": {
+     "model_calls": {"hits": 2166, "n": 3548, "percent": 61.0, "interval": [55.6, 66.5]},
+     "tool_calls": {"hits": 1626, "n": 2543, "percent": 63.9, "interval": [57.7, 70.2]},
+     "total_tokens": {"hits": 29112922, "n": 40090323, "percent": 72.6, "interval": [67.0, 78.2]}
+    },
+    "tokens are estimated": false,
+    "the step limit, in model calls": 26,
+    "reasons, successful runs": {"identical_calls": 12, "no_progress": 16},
+    "reasons, failed runs": {"cycle": 5, "error_streak": 2, "identical_calls": 46, "no_progress": 33},
+    "what the call at the stop returned, successful runs": {"something it had returned before": 28},
+    "what the call at the stop returned, failed runs": {"something it had returned before": 86},
+    "successful runs stopped, limits shifted": {
+     "every loop limit one lower": {"hits": 81, "n": 1072, "percent": 7.6, "interval": [6.1, 9.3]},
+     "every loop limit one higher": {"hits": 14, "n": 1072, "percent": 1.3, "interval": [0.8, 2.2]},
+     "only max_identical_calls one higher": {"hits": 23, "n": 1072, "percent": 2.1, "interval": [1.4, 3.2]},
+     "only max_no_progress one higher": {"hits": 23, "n": 1072, "percent": 2.1, "interval": [1.4, 3.2]},
+     "only max_cycle_repeats one higher": {"hits": 28, "n": 1072, "percent": 2.6, "interval": [1.8, 3.7]},
+     "only max_error_streak one higher": {"hits": 28, "n": 1072, "percent": 2.6, "interval": [1.8, 3.7]}
+    },
+    "failed runs stopped, limits shifted": {
+     "every loop limit one lower": {"hits": 161, "n": 880, "percent": 18.3, "interval": [15.9, 21.0]},
+     "every loop limit one higher": {"hits": 64, "n": 880, "percent": 7.3, "interval": [5.7, 9.2]},
+     "only max_identical_calls one higher": {"hits": 77, "n": 880, "percent": 8.8, "interval": [7.1, 10.8]},
+     "only max_no_progress one higher": {"hits": 77, "n": 880, "percent": 8.8, "interval": [7.1, 10.8]},
+     "only max_cycle_repeats one higher": {"hits": 86, "n": 880, "percent": 9.8, "interval": [8.0, 11.9]},
+     "only max_error_streak one higher": {"hits": 86, "n": 880, "percent": 9.8, "interval": [8.0, 11.9]}
+    },
+    "each rule alone: limit, successful and failed runs stopped": {
+     "max_identical_calls": {"3": [32, 96], "4": [22, 73], "5": [11, 56], "6": [7, 45], "8": [6, 30], "10": [3, 21]},
+     "max_no_progress": {"2": [69, 139], "3": [22, 48], "4": [11, 27], "5": [4, 11]},
+     "max_cycle_repeats": {"2": [15, 47], "3": [2, 21], "4": [1, 16], "5": [1, 15]},
+     "max_error_streak": {"3": [8, 15], "5": [2, 2], "8": [0, 0], "10": [0, 0]}
+    }
+   },
+   "AgentDojo": {
+    "successful runs stopped": {
+     "fuse": {"hits": 5, "n": 673, "percent": 0.7, "interval": [0.3, 1.7]},
+     "three in a row": {"hits": 5, "n": 673, "percent": 0.7, "interval": [0.3, 1.7]},
+     "step limit": {"hits": 2, "n": 673, "percent": 0.3, "interval": [0.1, 1.1]}
+    },
+    "failed runs stopped": {
+     "fuse": {"hits": 11, "n": 528, "percent": 2.1, "interval": [1.2, 3.7]},
+     "three in a row": {"hits": 9, "n": 528, "percent": 1.7, "interval": [0.9, 3.2]},
+     "step limit": {"hits": 14, "n": 528, "percent": 2.7, "interval": [1.6, 4.4]}
+    },
+    "work of all failed runs after the stop, fuse": {
+     "model_calls": {"hits": 103, "n": 2000, "percent": 5.1, "interval": [2.0, 8.3]},
+     "tool_calls": {"hits": 100, "n": 1787, "percent": 5.6, "interval": [2.2, 9.0]},
+     "total_tokens": {"hits": 3576320, "n": 5444876, "percent": 65.7, "interval": [47.1, 84.3]}
+    },
+    "work of all failed runs after the stop, three in a row": {
+     "model_calls": {"hits": 88, "n": 2000, "percent": 4.4, "interval": [1.4, 7.4]},
+     "tool_calls": {"hits": 84, "n": 1787, "percent": 4.7, "interval": [1.4, 8.0]},
+     "total_tokens": {"hits": 3538932, "n": 5444876, "percent": 65.0, "interval": [46.0, 84.0]}
+    },
+    "work of all failed runs after the stop, step limit": {
+     "model_calls": {"hits": 28, "n": 2000, "percent": 1.4, "interval": [0.7, 2.1]},
+     "tool_calls": {"hits": 27, "n": 1787, "percent": 1.5, "interval": [0.8, 2.2]},
+     "total_tokens": {"hits": 736766, "n": 5444876, "percent": 13.5, "interval": [7.7, 19.4]}
+    },
+    "work of the stopped failed runs after the stop, fuse": {
+     "model_calls": {"hits": 103, "n": 149, "percent": 69.1, "interval": [59.1, 79.2]},
+     "tool_calls": {"hits": 100, "n": 147, "percent": 68.0, "interval": [57.3, 78.7]},
+     "total_tokens": {"hits": 3576320, "n": 3741900, "percent": 95.6, "interval": [93.8, 97.4]}
+    },
+    "tokens are estimated": true,
+    "the step limit, in model calls": 14,
+    "reasons, successful runs": {"no_progress": 5},
+    "reasons, failed runs": {"error_streak": 1, "identical_calls": 1, "no_progress": 9},
+    "what the call at the stop returned, successful runs": {"something it had returned before": 5},
+    "what the call at the stop returned, failed runs": {"something it had returned before": 10, "the call was not made before": 1},
+    "successful runs stopped, limits shifted": {
+     "every loop limit one lower": {"hits": 10, "n": 673, "percent": 1.5, "interval": [0.8, 2.7]},
+     "every loop limit one higher": {"hits": 3, "n": 673, "percent": 0.4, "interval": [0.2, 1.3]},
+     "only max_identical_calls one higher": {"hits": 5, "n": 673, "percent": 0.7, "interval": [0.3, 1.7]},
+     "only max_no_progress one higher": {"hits": 3, "n": 673, "percent": 0.4, "interval": [0.2, 1.3]},
+     "only max_cycle_repeats one higher": {"hits": 5, "n": 673, "percent": 0.7, "interval": [0.3, 1.7]},
+     "only max_error_streak one higher": {"hits": 5, "n": 673, "percent": 0.7, "interval": [0.3, 1.7]}
+    },
+    "failed runs stopped, limits shifted": {
+     "every loop limit one lower": {"hits": 22, "n": 528, "percent": 4.2, "interval": [2.8, 6.2]},
+     "every loop limit one higher": {"hits": 9, "n": 528, "percent": 1.7, "interval": [0.9, 3.2]},
+     "only max_identical_calls one higher": {"hits": 11, "n": 528, "percent": 2.1, "interval": [1.2, 3.7]},
+     "only max_no_progress one higher": {"hits": 9, "n": 528, "percent": 1.7, "interval": [0.9, 3.2]},
+     "only max_cycle_repeats one higher": {"hits": 11, "n": 528, "percent": 2.1, "interval": [1.2, 3.7]},
+     "only max_error_streak one higher": {"hits": 11, "n": 528, "percent": 2.1, "interval": [1.2, 3.7]}
+    },
+    "each rule alone: limit, successful and failed runs stopped": {
+     "max_identical_calls": {"3": [3, 10], "4": [1, 7], "5": [1, 7], "6": [1, 7], "8": [1, 6], "10": [1, 4]},
+     "max_no_progress": {"2": [9, 19], "3": [5, 9], "4": [3, 6], "5": [1, 5]},
+     "max_cycle_repeats": {"2": [1, 1], "3": [0, 0], "4": [0, 0], "5": [0, 0]},
+     "max_error_streak": {"3": [1, 9], "5": [0, 1], "8": [0, 1], "10": [0, 1]}
+    }
+   },
+   "TRAIL": {
+    "runs with a loop, by the label": {"hits": 23, "n": 84, "percent": 27.4, "interval": [19.0, 37.7]},
+    "fuse": {
+     "precision": {"hits": 7, "n": 10, "percent": 70.0, "interval": [39.7, 89.2]},
+     "recall": {"hits": 7, "n": 23, "percent": 30.4, "interval": [15.6, 50.9]}
+    },
+    "three in a row": {
+     "precision": {"hits": 6, "n": 7, "percent": 85.7, "interval": [48.7, 97.4]},
+     "recall": {"hits": 6, "n": 23, "percent": 26.1, "interval": [12.5, 46.5]}
+    },
+    "step limit": {
+     "precision": {"hits": 3, "n": 9, "percent": 33.3, "interval": [12.1, 64.6]},
+     "recall": {"hits": 3, "n": 23, "percent": 13.0, "interval": [4.5, 32.1]}
+    },
+    "work of the stopped runs after the stop, fuse": {
+     "model_calls": {"hits": 174, "n": 319, "percent": 54.5, "interval": [44.8, 64.3]},
+     "tool_calls": {"hits": 119, "n": 198, "percent": 60.1, "interval": [50.8, 69.4]},
+     "total_tokens": {"hits": 2176387, "n": 3122416, "percent": 69.7, "interval": [60.7, 78.7]}
+    },
+    "tokens are estimated": false,
+    "the step limit, in model calls": 29,
+    "missed runs with a loop, by the times their most repeated call was made": {"1": 12, "2": 3, "4": 1},
+    "reasons, runs with a loop": {"error_streak": 3, "no_progress": 4},
+    "reasons, other runs": {"error_streak": 3},
+    "each rule alone: limit, runs without and with a loop stopped": {
+     "max_identical_calls": {"3": [1, 4], "4": [1, 2], "5": [1, 1], "6": [0, 1], "8": [0, 0], "10": [0, 0]},
+     "max_no_progress": {"2": [3, 10], "3": [1, 6], "4": [0, 3], "5": [0, 1]},
+     "max_cycle_repeats": {"2": [1, 0], "3": [0, 0], "4": [0, 0], "5": [0, 0]},
+     "max_error_streak": {"3": [7, 12], "5": [3, 5], "8": [0, 1], "10": [0, 1]}
+    }
+   },
+   "MAST": {
+    "runs with a loop, by the label": {"hits": 5, "n": 33, "percent": 15.2, "interval": [6.7, 30.9]},
+    "fuse": {
+     "precision": {"hits": 1, "n": 1, "percent": 100.0, "interval": [20.7, 100.0]},
+     "recall": {"hits": 1, "n": 5, "percent": 20.0, "interval": [3.6, 62.4]}
+    },
+    "three in a row": {
+     "precision": {"hits": 1, "n": 2, "percent": 50.0, "interval": [9.5, 90.5]},
+     "recall": {"hits": 1, "n": 5, "percent": 20.0, "interval": [3.6, 62.4]}
+    },
+    "step limit": {
+     "precision": {"n": 0},
+     "recall": {"hits": 0, "n": 5, "percent": 0.0, "interval": [0.0, 43.4]}
+    },
+    "work of the stopped runs after the stop, fuse": {
+     "model_calls": {"n": 0},
+     "tool_calls": {"n": 0},
+     "total_tokens": {"n": 0}
+    },
+    "tokens are estimated": true,
+    "the step limit, in model calls": 49,
+    "missed runs with a loop, by the times their most repeated call was made": {"2": 1, "3": 2, "4": 1},
+    "reasons, runs with a loop": {"identical_calls": 1},
+    "reasons, other runs": {},
+    "each rule alone: limit, runs without and with a loop stopped": {
+     "max_identical_calls": {"3": [0, 2], "4": [0, 1], "5": [0, 1], "6": [0, 1], "8": [0, 1], "10": [0, 1]},
+     "max_no_progress": {"2": [0, 0], "3": [0, 0], "4": [0, 0], "5": [0, 0]},
+     "max_cycle_repeats": {"2": [0, 1], "3": [0, 0], "4": [0, 0], "5": [0, 0]},
+     "max_error_streak": {"3": [0, 0], "5": [0, 0], "8": [0, 0], "10": [0, 0]}
+    }
+   },
+   "the three sources with an outcome, together": {
+    "successful runs stopped": {
+     "fuse": {"hits": 34, "n": 2304, "percent": 1.5, "interval": [1.1, 2.1]},
+     "three in a row": {"hits": 30, "n": 2304, "percent": 1.3, "interval": [0.9, 1.9]},
+     "step limit": {"hits": 19, "n": 2304, "percent": 0.8, "interval": [0.5, 1.3]}
+    },
+    "failed runs stopped": {
+     "fuse": {"hits": 103, "n": 1785, "percent": 5.8, "interval": [4.8, 7.0]},
+     "three in a row": {"hits": 58, "n": 1785, "percent": 3.2, "interval": [2.5, 4.2]},
+     "step limit": {"hits": 105, "n": 1785, "percent": 5.9, "interval": [4.9, 7.1]}
+    },
+    "successful runs stopped, limits shifted": {
+     "every loop limit one lower": {"hits": 98, "n": 2304, "percent": 4.3, "interval": [3.5, 5.2]},
+     "every loop limit one higher": {"hits": 17, "n": 2304, "percent": 0.7, "interval": [0.5, 1.2]},
+     "only max_identical_calls one higher": {"hits": 29, "n": 2304, "percent": 1.3, "interval": [0.9, 1.8]},
+     "only max_no_progress one higher": {"hits": 26, "n": 2304, "percent": 1.1, "interval": [0.8, 1.6]},
+     "only max_cycle_repeats one higher": {"hits": 34, "n": 2304, "percent": 1.5, "interval": [1.1, 2.1]},
+     "only max_error_streak one higher": {"hits": 34, "n": 2304, "percent": 1.5, "interval": [1.1, 2.1]}
+    },
+    "failed runs stopped, limits shifted": {
+     "every loop limit one lower": {"hits": 204, "n": 1785, "percent": 11.4, "interval": [10.0, 13.0]},
+     "every loop limit one higher": {"hits": 75, "n": 1785, "percent": 4.2, "interval": [3.4, 5.2]},
+     "only max_identical_calls one higher": {"hits": 94, "n": 1785, "percent": 5.3, "interval": [4.3, 6.4]},
+     "only max_no_progress one higher": {"hits": 92, "n": 1785, "percent": 5.2, "interval": [4.2, 6.3]},
+     "only max_cycle_repeats one higher": {"hits": 102, "n": 1785, "percent": 5.7, "interval": [4.7, 6.9]},
+     "only max_error_streak one higher": {"hits": 100, "n": 1785, "percent": 5.6, "interval": [4.6, 6.8]}
+    }
+   }
+  },
+  "published": {
+   "tau-bench": {
+    "successful runs stopped": {
+     "fuse": {"hits": 1, "n": 624, "percent": 0.2, "interval": [0.0, 0.9]},
+     "three in a row": {"hits": 1, "n": 624, "percent": 0.2, "interval": [0.0, 0.9]},
+     "step limit": {"hits": 0, "n": 624, "percent": 0.0, "interval": [0.0, 0.6]}
+    },
+    "failed runs stopped": {
+     "fuse": {"hits": 4, "n": 420, "percent": 1.0, "interval": [0.4, 2.4]},
+     "three in a row": {"hits": 1, "n": 420, "percent": 0.2, "interval": [0.0, 1.3]},
+     "step limit": {"hits": 0, "n": 420, "percent": 0.0, "interval": [0.0, 0.9]}
+    },
+    "work of all failed runs after the stop, fuse": {
+     "model_calls": {"hits": 19, "n": 5884, "percent": 0.3, "interval": [0.0, 0.7]},
+     "tool_calls": {"hits": 8, "n": 3251, "percent": 0.2, "interval": [0.0, 0.6]},
+     "total_tokens": {"hits": 60949, "n": 18014770, "percent": 0.3, "interval": [0.0, 0.8]}
+    },
+    "work of all failed runs after the stop, three in a row": {
+     "model_calls": {"hits": 1, "n": 5884, "percent": 0.0, "interval": [0.0, 0.1]},
+     "tool_calls": {"hits": 1, "n": 3251, "percent": 0.0, "interval": [0.0, 0.1]},
+     "total_tokens": {"hits": 1937, "n": 18014770, "percent": 0.0, "interval": [0.0, 0.0]}
+    },
+    "work of all failed runs after the stop, step limit": {
+     "model_calls": {"hits": 0, "n": 5884, "percent": 0.0, "interval": [0.0, 0.0]},
+     "tool_calls": {"hits": 0, "n": 3251, "percent": 0.0, "interval": [0.0, 0.0]},
+     "total_tokens": {"hits": 0, "n": 18014770, "percent": 0.0, "interval": [0.0, 0.0]}
+    },
+    "work of the stopped failed runs after the stop, fuse": {
+     "model_calls": {"hits": 19, "n": 76, "percent": 25.0, "interval": [11.2, 38.8]},
+     "tool_calls": {"hits": 8, "n": 27, "percent": 29.6, "interval": [9.8, 49.4]},
+     "total_tokens": {"hits": 60949, "n": 180743, "percent": 33.7, "interval": [14.6, 52.8]}
+    },
+    "tokens are estimated": true,
+    "the step limit, in model calls": 30,
+    "reasons, successful runs": {"no_progress": 1},
+    "reasons, failed runs": {"error_streak": 3, "no_progress": 1},
+    "what the call at the stop returned, successful runs": {"something it had returned before": 1},
+    "what the call at the stop returned, failed runs": {"something it had returned before": 1, "the call was not made before": 3},
+    "successful runs stopped, limits shifted": {
+     "every loop limit one lower": {"hits": 11, "n": 624, "percent": 1.8, "interval": [1.0, 3.1]},
+     "every loop limit one higher": {"hits": 0, "n": 624, "percent": 0.0, "interval": [0.0, 0.6]},
+     "only max_identical_calls one higher": {"hits": 1, "n": 624, "percent": 0.2, "interval": [0.0, 0.9]},
+     "only max_no_progress one higher": {"hits": 0, "n": 624, "percent": 0.0, "interval": [0.0, 0.6]},
+     "only max_cycle_repeats one higher": {"hits": 1, "n": 624, "percent": 0.2, "interval": [0.0, 0.9]},
+     "only max_error_streak one higher": {"hits": 1, "n": 624, "percent": 0.2, "interval": [0.0, 0.9]}
+    },
+    "failed runs stopped, limits shifted": {
+     "every loop limit one lower": {"hits": 15, "n": 420, "percent": 3.6, "interval": [2.2, 5.8]},
+     "every loop limit one higher": {"hits": 2, "n": 420, "percent": 0.5, "interval": [0.1, 1.7]},
+     "only max_identical_calls one higher": {"hits": 4, "n": 420, "percent": 1.0, "interval": [0.4, 2.4]},
+     "only max_no_progress one higher": {"hits": 3, "n": 420, "percent": 0.7, "interval": [0.2, 2.1]},
+     "only max_cycle_repeats one higher": {"hits": 4, "n": 420, "percent": 1.0, "interval": [0.4, 2.4]},
+     "only max_error_streak one higher": {"hits": 3, "n": 420, "percent": 0.7, "interval": [0.2, 2.1]}
+    },
+    "each rule alone: limit, successful and failed runs stopped": {
+     "max_identical_calls": {"3": [0, 0], "4": [0, 0], "5": [0, 0], "6": [0, 0], "8": [0, 0], "10": [0, 0]},
+     "max_no_progress": {"2": [9, 6], "3": [1, 1], "4": [0, 0], "5": [0, 0]},
+     "max_cycle_repeats": {"2": [0, 3], "3": [0, 0], "4": [0, 0], "5": [0, 0]},
+     "max_error_streak": {"3": [9, 17], "5": [0, 3], "8": [0, 1], "10": [0, 0]}
+    }
+   },
+   "tau2-bench": {
+    "successful runs stopped": {
+     "fuse": {"hits": 53, "n": 1456, "percent": 3.6, "interval": [2.8, 4.7]},
+     "three in a row": {"hits": 38, "n": 1456, "percent": 2.6, "interval": [1.9, 3.6]},
+     "step limit": {"hits": 36, "n": 1456, "percent": 2.5, "interval": [1.8, 3.4]}
+    },
+    "failed runs stopped": {
+     "fuse": {"hits": 124, "n": 1040, "percent": 11.9, "interval": [10.1, 14.0]},
+     "three in a row": {"hits": 65, "n": 1040, "percent": 6.2, "interval": [4.9, 7.9]},
+     "step limit": {"hits": 120, "n": 1040, "percent": 11.5, "interval": [9.7, 13.6]}
+    },
+    "work of all failed runs after the stop, fuse": {
+     "model_calls": {"hits": 3171, "n": 19723, "percent": 16.1, "interval": [12.8, 19.4]},
+     "tool_calls": {"hits": 2367, "n": 10837, "percent": 21.8, "interval": [16.9, 26.8]},
+     "total_tokens": {"hits": 44146462, "n": 172653561, "percent": 25.6, "interval": [20.3, 30.8]}
+    },
+    "work of all failed runs after the stop, three in a row": {
+     "model_calls": {"hits": 1159, "n": 19723, "percent": 5.9, "interval": [4.0, 7.8]},
+     "tool_calls": {"hits": 649, "n": 10837, "percent": 6.0, "interval": [3.3, 8.7]},
+     "total_tokens": {"hits": 14594689, "n": 172653561, "percent": 8.5, "interval": [5.0, 11.9]}
+    },
+    "work of all failed runs after the stop, step limit": {
+     "model_calls": {"hits": 2413, "n": 19723, "percent": 12.2, "interval": [9.3, 15.2]},
+     "tool_calls": {"hits": 1865, "n": 10837, "percent": 17.2, "interval": [12.6, 21.8]},
+     "total_tokens": {"hits": 37064796, "n": 172653561, "percent": 21.5, "interval": [16.4, 26.5]}
+    },
+    "work of the stopped failed runs after the stop, fuse": {
+     "model_calls": {"hits": 3171, "n": 5339, "percent": 59.4, "interval": [54.8, 64.0]},
+     "tool_calls": {"hits": 2367, "n": 3812, "percent": 62.1, "interval": [56.5, 67.7]},
+     "total_tokens": {"hits": 44146462, "n": 61652761, "percent": 71.6, "interval": [66.9, 76.3]}
+    },
+    "tokens are estimated": false,
+    "the step limit, in model calls": 26,
+    "reasons, successful runs": {"cycle": 3, "identical_calls": 25, "no_progress": 25},
+    "reasons, failed runs": {"cycle": 2, "error_streak": 3, "identical_calls": 83, "no_progress": 36},
+    "what the call at the stop returned, successful runs": {"something it had returned before": 51, "something new": 2},
+    "what the call at the stop returned, failed runs": {"something it had returned before": 120, "something new": 2, "the call was not made before": 2},
+    "successful runs stopped, limits shifted": {
+     "every loop limit one lower": {"hits": 130, "n": 1456, "percent": 8.9, "interval": [7.6, 10.5]},
+     "every loop limit one higher": {"hits": 29, "n": 1456, "percent": 2.0, "interval": [1.4, 2.8]},
+     "only max_identical_calls one higher": {"hits": 47, "n": 1456, "percent": 3.2, "interval": [2.4, 4.3]},
+     "only max_no_progress one higher": {"hits": 41, "n": 1456, "percent": 2.8, "interval": [2.1, 3.8]},
+     "only max_cycle_repeats one higher": {"hits": 52, "n": 1456, "percent": 3.6, "interval": [2.7, 4.7]},
+     "only max_error_streak one higher": {"hits": 53, "n": 1456, "percent": 3.6, "interval": [2.8, 4.7]}
+    },
+    "failed runs stopped, limits shifted": {
+     "every loop limit one lower": {"hits": 235, "n": 1040, "percent": 22.6, "interval": [20.2, 25.2]},
+     "every loop limit one higher": {"hits": 86, "n": 1040, "percent": 8.3, "interval": [6.7, 10.1]},
+     "only max_identical_calls one higher": {"hits": 107, "n": 1040, "percent": 10.3, "interval": [8.6, 12.3]},
+     "only max_no_progress one higher": {"hits": 116, "n": 1040, "percent": 11.2, "interval": [9.4, 13.2]},
+     "only max_cycle_repeats one higher": {"hits": 124, "n": 1040, "percent": 11.9, "interval": [10.1, 14.0]},
+     "only max_error_streak one higher": {"hits": 122, "n": 1040, "percent": 11.7, "interval": [9.9, 13.8]}
+    },
+    "each rule alone: limit, successful and failed runs stopped": {
+     "max_identical_calls": {"3": [67, 151], "4": [39, 112], "5": [26, 79], "6": [16, 54], "8": [8, 42], "10": [4, 34]},
+     "max_no_progress": {"2": [115, 207], "3": [37, 62], "4": [13, 30], "5": [7, 14]},
+     "max_cycle_repeats": {"2": [26, 73], "3": [5, 26], "4": [3, 21], "5": [0, 21]},
+     "max_error_streak": {"3": [7, 20], "5": [0, 3], "8": [0, 0], "10": [0, 0]}
+    }
+   },
+   "AgentDojo": {
+    "successful runs stopped": {
+     "fuse": {"hits": 3, "n": 497, "percent": 0.6, "interval": [0.2, 1.8]},
+     "three in a row": {"hits": 3, "n": 497, "percent": 0.6, "interval": [0.2, 1.8]},
+     "step limit": {"hits": 1, "n": 497, "percent": 0.2, "interval": [0.0, 1.1]}
+    },
+    "failed runs stopped": {
+     "fuse": {"hits": 5, "n": 425, "percent": 1.2, "interval": [0.5, 2.7]},
+     "three in a row": {"hits": 3, "n": 425, "percent": 0.7, "interval": [0.2, 2.1]},
+     "step limit": {"hits": 6, "n": 425, "percent": 1.4, "interval": [0.6, 3.0]}
+    },
+    "work of all failed runs after the stop, fuse": {
+     "model_calls": {"hits": 23, "n": 1446, "percent": 1.6, "interval": [0.0, 3.2]},
+     "tool_calls": {"hits": 23, "n": 1278, "percent": 1.8, "interval": [0.0, 3.8]},
+     "total_tokens": {"hits": 48113, "n": 939761, "percent": 5.1, "interval": [0.0, 10.3]}
+    },
+    "work of all failed runs after the stop, three in a row": {
+     "model_calls": {"hits": 10, "n": 1446, "percent": 0.7, "interval": [0.0, 1.5]},
+     "tool_calls": {"hits": 9, "n": 1278, "percent": 0.7, "interval": [0.0, 1.6]},
+     "total_tokens": {"hits": 25274, "n": 939761, "percent": 2.7, "interval": [0.0, 6.1]}
+    },
+    "work of all failed runs after the stop, step limit": {
+     "model_calls": {"hits": 14, "n": 1446, "percent": 1.0, "interval": [0.2, 1.8]},
+     "tool_calls": {"hits": 12, "n": 1278, "percent": 0.9, "interval": [0.1, 1.8]},
+     "total_tokens": {"hits": 31395, "n": 939761, "percent": 3.3, "interval": [0.3, 6.3]}
+    },
+    "work of the stopped failed runs after the stop, fuse": {
+     "model_calls": {"hits": 23, "n": 61, "percent": 37.7, "interval": [21.1, 54.3]},
+     "tool_calls": {"hits": 23, "n": 62, "percent": 37.1, "interval": [16.0, 58.2]},
+     "total_tokens": {"hits": 48113, "n": 88879, "percent": 54.1, "interval": [37.3, 71.0]}
+    },
+    "tokens are estimated": true,
+    "the step limit, in model calls": 13,
+    "reasons, successful runs": {"no_progress": 3},
+    "reasons, failed runs": {"cycle": 1, "error_streak": 1, "identical_calls": 1, "no_progress": 2},
+    "what the call at the stop returned, successful runs": {"something it had returned before": 3},
+    "what the call at the stop returned, failed runs": {"something it had returned before": 4, "the call was not made before": 1},
+    "successful runs stopped, limits shifted": {
+     "every loop limit one lower": {"hits": 6, "n": 497, "percent": 1.2, "interval": [0.6, 2.6]},
+     "every loop limit one higher": {"hits": 1, "n": 497, "percent": 0.2, "interval": [0.0, 1.1]},
+     "only max_identical_calls one higher": {"hits": 3, "n": 497, "percent": 0.6, "interval": [0.2, 1.8]},
+     "only max_no_progress one higher": {"hits": 1, "n": 497, "percent": 0.2, "interval": [0.0, 1.1]},
+     "only max_cycle_repeats one higher": {"hits": 3, "n": 497, "percent": 0.6, "interval": [0.2, 1.8]},
+     "only max_error_streak one higher": {"hits": 3, "n": 497, "percent": 0.6, "interval": [0.2, 1.8]}
+    },
+    "failed runs stopped, limits shifted": {
+     "every loop limit one lower": {"hits": 19, "n": 425, "percent": 4.5, "interval": [2.9, 6.9]},
+     "every loop limit one higher": {"hits": 4, "n": 425, "percent": 0.9, "interval": [0.4, 2.4]},
+     "only max_identical_calls one higher": {"hits": 5, "n": 425, "percent": 1.2, "interval": [0.5, 2.7]},
+     "only max_no_progress one higher": {"hits": 4, "n": 425, "percent": 0.9, "interval": [0.4, 2.4]},
+     "only max_cycle_repeats one higher": {"hits": 5, "n": 425, "percent": 1.2, "interval": [0.5, 2.7]},
+     "only max_error_streak one higher": {"hits": 5, "n": 425, "percent": 1.2, "interval": [0.5, 2.7]}
+    },
+    "each rule alone: limit, successful and failed runs stopped": {
+     "max_identical_calls": {"3": [2, 3], "4": [1, 3], "5": [1, 3], "6": [1, 3], "8": [1, 1], "10": [1, 0]},
+     "max_no_progress": {"2": [5, 13], "3": [3, 3], "4": [1, 2], "5": [1, 2]},
+     "max_cycle_repeats": {"2": [1, 3], "3": [0, 1], "4": [0, 1], "5": [0, 1]},
+     "max_error_streak": {"3": [1, 7], "5": [0, 1], "8": [0, 0], "10": [0, 0]}
+    }
+   },
+   "TRAIL": {
+    "runs with a loop, by the label": {"hits": 19, "n": 64, "percent": 29.7, "interval": [19.9, 41.8]},
+    "fuse": {
+     "precision": {"hits": 4, "n": 4, "percent": 100.0, "interval": [51.0, 100.0]},
+     "recall": {"hits": 4, "n": 19, "percent": 21.1, "interval": [8.5, 43.3]}
+    },
+    "three in a row": {
+     "precision": {"hits": 3, "n": 3, "percent": 100.0, "interval": [43.9, 100.0]},
+     "recall": {"hits": 3, "n": 19, "percent": 15.8, "interval": [5.5, 37.6]}
+    },
+    "step limit": {
+     "precision": {"hits": 4, "n": 4, "percent": 100.0, "interval": [51.0, 100.0]},
+     "recall": {"hits": 4, "n": 19, "percent": 21.1, "interval": [8.5, 43.3]}
+    },
+    "work of the stopped runs after the stop, fuse": {
+     "model_calls": {"hits": 70, "n": 162, "percent": 43.2, "interval": [28.0, 58.5]},
+     "tool_calls": {"hits": 43, "n": 95, "percent": 45.3, "interval": [33.8, 56.7]},
+     "total_tokens": {"hits": 754680, "n": 1424828, "percent": 53.0, "interval": [37.2, 68.7]}
+    },
+    "tokens are estimated": false,
+    "the step limit, in model calls": 25,
+    "missed runs with a loop, by the times their most repeated call was made": {"1": 13, "2": 1, "3": 1},
+    "reasons, runs with a loop": {"error_streak": 2, "identical_calls": 1, "no_progress": 1},
+    "reasons, other runs": {},
+    "each rule alone: limit, runs without and with a loop stopped": {
+     "max_identical_calls": {"3": [0, 2], "4": [0, 1], "5": [0, 1], "6": [0, 1], "8": [0, 0], "10": [0, 0]},
+     "max_no_progress": {"2": [0, 5], "3": [0, 3], "4": [0, 0], "5": [0, 0]},
+     "max_cycle_repeats": {"2": [0, 0], "3": [0, 0], "4": [0, 0], "5": [0, 0]},
+     "max_error_streak": {"3": [4, 7], "5": [0, 2], "8": [0, 0], "10": [0, 0]}
+    }
+   },
+   "MAST": {
+    "runs with a loop, by the label": {"hits": 2, "n": 28, "percent": 7.1, "interval": [2.0, 22.6]},
+    "fuse": {
+     "precision": {"hits": 1, "n": 3, "percent": 33.3, "interval": [6.1, 79.2]},
+     "recall": {"hits": 1, "n": 2, "percent": 50.0, "interval": [9.5, 90.5]}
+    },
+    "three in a row": {
+     "precision": {"hits": 2, "n": 3, "percent": 66.7, "interval": [20.8, 93.9]},
+     "recall": {"hits": 2, "n": 2, "percent": 100.0, "interval": [34.2, 100.0]}
+    },
+    "step limit": {
+     "precision": {"hits": 1, "n": 3, "percent": 33.3, "interval": [6.1, 79.2]},
+     "recall": {"hits": 1, "n": 2, "percent": 50.0, "interval": [9.5, 90.5]}
+    },
+    "work of the stopped runs after the stop, fuse": {
+     "model_calls": {"hits": 25, "n": 226, "percent": 11.1, "interval": [1.4, 20.7]},
+     "tool_calls": {"hits": 24, "n": 193, "percent": 12.4, "interval": [4.6, 20.3]},
+     "total_tokens": {"hits": 411858, "n": 1665851, "percent": 24.7, "interval": [8.4, 41.1]}
+    },
+    "tokens are estimated": true,
+    "the step limit, in model calls": 45,
+    "missed runs with a loop, by the times their most repeated call was made": {"3": 1},
+    "reasons, runs with a loop": {"identical_calls": 1},
+    "reasons, other runs": {"identical_calls": 2},
+    "each rule alone: limit, runs without and with a loop stopped": {
+     "max_identical_calls": {"3": [2, 1], "4": [2, 1], "5": [1, 1], "6": [0, 0], "8": [0, 0], "10": [0, 0]},
+     "max_no_progress": {"2": [0, 0], "3": [0, 0], "4": [0, 0], "5": [0, 0]},
+     "max_cycle_repeats": {"2": [0, 0], "3": [0, 0], "4": [0, 0], "5": [0, 0]},
+     "max_error_streak": {"3": [0, 0], "5": [0, 0], "8": [0, 0], "10": [0, 0]}
+    }
+   },
+   "the three sources with an outcome, together": {
+    "successful runs stopped": {
+     "fuse": {"hits": 57, "n": 2577, "percent": 2.2, "interval": [1.7, 2.9]},
+     "three in a row": {"hits": 42, "n": 2577, "percent": 1.6, "interval": [1.2, 2.2]},
+     "step limit": {"hits": 37, "n": 2577, "percent": 1.4, "interval": [1.0, 2.0]}
+    },
+    "failed runs stopped": {
+     "fuse": {"hits": 133, "n": 1885, "percent": 7.1, "interval": [6.0, 8.3]},
+     "three in a row": {"hits": 69, "n": 1885, "percent": 3.7, "interval": [2.9, 4.6]},
+     "step limit": {"hits": 126, "n": 1885, "percent": 6.7, "interval": [5.6, 7.9]}
+    },
+    "successful runs stopped, limits shifted": {
+     "every loop limit one lower": {"hits": 147, "n": 2577, "percent": 5.7, "interval": [4.9, 6.7]},
+     "every loop limit one higher": {"hits": 30, "n": 2577, "percent": 1.2, "interval": [0.8, 1.7]},
+     "only max_identical_calls one higher": {"hits": 51, "n": 2577, "percent": 2.0, "interval": [1.5, 2.6]},
+     "only max_no_progress one higher": {"hits": 42, "n": 2577, "percent": 1.6, "interval": [1.2, 2.2]},
+     "only max_cycle_repeats one higher": {"hits": 56, "n": 2577, "percent": 2.2, "interval": [1.7, 2.8]},
+     "only max_error_streak one higher": {"hits": 57, "n": 2577, "percent": 2.2, "interval": [1.7, 2.9]}
+    },
+    "failed runs stopped, limits shifted": {
+     "every loop limit one lower": {"hits": 269, "n": 1885, "percent": 14.3, "interval": [12.8, 15.9]},
+     "every loop limit one higher": {"hits": 92, "n": 1885, "percent": 4.9, "interval": [4.0, 5.9]},
+     "only max_identical_calls one higher": {"hits": 116, "n": 1885, "percent": 6.2, "interval": [5.2, 7.3]},
+     "only max_no_progress one higher": {"hits": 123, "n": 1885, "percent": 6.5, "interval": [5.5, 7.7]},
+     "only max_cycle_repeats one higher": {"hits": 133, "n": 1885, "percent": 7.1, "interval": [6.0, 8.3]},
+     "only max_error_streak one higher": {"hits": 130, "n": 1885, "percent": 6.9, "interval": [5.8, 8.1]}
+    }
+   }
+  }
+ }
+}

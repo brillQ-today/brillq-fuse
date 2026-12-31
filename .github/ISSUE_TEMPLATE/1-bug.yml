@@ -7,7 +7,7 @@ body:
       value: |
         Thank you for telling us. For `replay`, a short recording with made-up arguments is the best start.
 
-        Please use made-up data. A security problem does not belong here: [SECURITY.md](https://github.com/brillQ824/brillq-fuse/blob/main/SECURITY.md) says how to report it.
+        Please use made-up data. A security problem does not belong here: [SECURITY.md](https://github.com/brillQ-today/brillq-fuse/blob/main/SECURITY.md) says how to report it.
   - type: textarea
     id: example
     attributes:

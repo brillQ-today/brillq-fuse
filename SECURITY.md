@@ -4,7 +4,7 @@ brillQ Fuse stops an agent run that loops or spends too much. A security problem
 
 ## Report a vulnerability
 
-Please do not open a public issue for it. Write to [hello@brillq.today](mailto:hello@brillq.today?subject=Security%20of%20brillq-fuse), or use **Report a vulnerability** on the [security page](https://github.com/brillQ824/brillq-fuse/security) where GitHub shows that button.
+Please do not open a public issue for it. Write to [hello@brillq.today](mailto:hello@brillq.today?subject=Security%20of%20brillq-fuse), or use **Report a vulnerability** on the [security page](https://github.com/brillQ-today/brillq-fuse/security) where GitHub shows that button.
 
 A good report names the commit or version you used, the smallest input that shows the problem (made-up data, please), what happens, and what an attacker gains by it.
 
@@ -35,7 +35,7 @@ In every brillQ library also: a report page that runs a script or loads somethin
 
 ## Known limits
 
-These follow from how the library works. They are not vulnerabilities, and the [README](README.md) has more of them; ideas for narrowing them are welcome as ordinary [issues](https://github.com/brillQ824/brillq-fuse/issues).
+These follow from how the library works. They are not vulnerabilities, and the [README](README.md) has more of them; ideas for narrowing them are welcome as ordinary [issues](https://github.com/brillQ-today/brillq-fuse/issues).
 
 - **The fuse counts what goes through it.** A model or tool call made around it is not seen. Keep a spending limit in your provider's account as well.
 - **One call can go past a token, cost or time budget**, because its size is known only afterwards. The next call is stopped.
@@ -43,4 +43,4 @@ These follow from how the library works. They are not vulnerabilities, and the [
 
 ## Where the code comes from
 
-Install brillQ Fuse from [this repository](https://github.com/brillQ824/brillq-fuse). A package called `brillq-fuse` in a place that this repository does not link to is not ours.
+Install brillQ Fuse from [this repository](https://github.com/brillQ-today/brillq-fuse). A package called `brillq-fuse` in a place that this repository does not link to is not ours.

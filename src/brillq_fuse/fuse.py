@@ -310,24 +310,25 @@ class Fuse:
             self.warned.add(key)
             self.on_warn(key, value, limit)
 
-    def _budgets(self, planned_llm: bool = False, planned_tool: bool = False) -> None:
+    def _budgets(self, planned_llm: Any = None, planned_tool: bool = False) -> None:
+        """``planned_llm`` is the task or thread that is about to call the model."""
         if self.trip is not None:
             self._fire(self.trip)
             return
         lim = self.limits
-        self._over("seconds", round(self.elapsed, 3), lim.max_seconds, "running time in seconds", planned_llm or planned_tool)
-        self._over("input_tokens", self.usage.input_tokens, lim.max_input_tokens, "input tokens", planned_llm)
-        self._over("output_tokens", self.usage.output_tokens, lim.max_output_tokens, "output tokens", planned_llm)
-        self._over("total_tokens", self.usage.total_tokens, lim.max_total_tokens, "total tokens", planned_llm)
-        self._over("cost", round(self.cost, 6), lim.max_cost, "cost", planned_llm)
-        self._over("steps", self.steps + (self._others() if planned_llm else 0), lim.max_steps, "model calls", planned_llm)
+        model = planned_llm is not None
+        self._over("seconds", round(self.elapsed, 3), lim.max_seconds, "running time in seconds", model or planned_tool)
+        self._over("input_tokens", self.usage.input_tokens, lim.max_input_tokens, "input tokens", model)
+        self._over("output_tokens", self.usage.output_tokens, lim.max_output_tokens, "output tokens", model)
+        self._over("total_tokens", self.usage.total_tokens, lim.max_total_tokens, "total tokens", model)
+        self._over("cost", round(self.cost, 6), lim.max_cost, "cost", model)
+        self._over("steps", self.steps + (self._others(planned_llm) if model else 0), lim.max_steps, "model calls", model)
         started = sum(self._open.values()) if planned_tool else 0
         self._over("tool_calls", self.tool_calls + started, lim.max_tool_calls, "tool calls", planned_tool)
 
-    def _others(self) -> int:
+    def _others(self, me: Any) -> int:
         """Model calls that other tasks or threads have started. One task or thread waits for one call at
         a time, so an attempt that failed and is repeated counts once."""
-        me = _caller()
         return sum(1 for other in self._planned if other is not me
                    and (other.is_alive() if isinstance(other, threading.Thread) else not other.done()))
 
@@ -341,17 +342,20 @@ class Fuse:
 
     def before_llm(self) -> None:
         """Call before a model call: trips if a budget has no room left for it."""
+        self._llm_begins(_caller())
+
+    def _llm_begins(self, caller: Any) -> None:
         with self._lock:
             chain = self._chain()
             for node in chain:
-                node._budgets(planned_llm=True)
+                node._budgets(planned_llm=caller)
             for node in chain:
-                node._planned.add(_caller())
+                node._planned.add(caller)
 
-    def _llm_ended(self) -> None:
+    def _llm_ended(self, caller: Any = None) -> None:
         with self._lock:
             for node in self._chain():
-                node._planned.discard(_caller())
+                node._planned.discard(caller or _caller())
 
     def record_llm(self, response: Any = None, *, usage: Usage | Mapping[str, Any] | None = None,
                    model: str | None = None) -> Usage:

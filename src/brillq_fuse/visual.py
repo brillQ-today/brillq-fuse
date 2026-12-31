@@ -1,31 +1,23 @@
-"""The picture and the report of a replayed run: what was spent, where the fuse blew, what was never spent."""
+"""The picture and the report of a replayed run: what it spent, where a fuse would stop it, what that could save."""
 
 from __future__ import annotations
 
 from collections.abc import Sequence
+from itertools import accumulate
 
 from ._stage import Stage, cell, grid, page, section
 from .fuse import Prices
-from .replay import Event, ReplayResult
+from .replay import Event, ReplayResult, moments
+
+MEANING = ("This is a replay. The recorded run went on to its end, and all of it was spent. The saving is a potential one: what "
+           "these limits would have spared if the program had ended the run at the stop. Calls that had begun by then count as "
+           "spent. In production the saving also depends on what the program does after the stop, because another attempt has a "
+           "cost of its own. A fuse in a live run therefore reports only what was spent: nobody can know what the calls that it "
+           "stopped would have cost.")
 
 
 def _money(value: float) -> str:
-    return f"{value:,.2f}" if value >= 0.01 else f"{value:.4f}"
-
-
-def _spending(events: Sequence[Event], prices: Prices | None, use_cost: bool) -> list[float]:
-    """What the run had spent after each event."""
-    total, spent = 0.0, []
-    for event in events:
-        if event.type == "llm" and event.usage is not None:
-            price = prices.find(event.model) if use_cost and prices else None
-            total += price.cost(event.usage) if price else 0.0 if use_cost else event.usage.total_tokens
-        spent.append(total)
-    return spent
-
-
-def _reason(result: ReplayResult) -> str:
-    return str((result.trip or {}).get("message", "")).removeprefix("run: ")
+    return f"{value:,.2f}" if value >= 0.01 or not value else f"{value:.4f}"
 
 
 def _count(value: float) -> str:
@@ -36,68 +28,139 @@ def _count(value: float) -> str:
     return f"{value:,.0f}"
 
 
+def _share(part: float, whole: float) -> str:
+    percent = 100 * part / whole
+    return "less than 1%" if percent < 0.5 else "more than 99%" if 99.5 <= percent < 100 else f"{percent:.0f}%"
+
+
+def _calls(count: int) -> str:
+    return f"{count:,} call{'' if count == 1 else 's'}"
+
+
+def _spent(event: Event, prices: Prices | None) -> float:
+    """What the event cost, or without prices its tokens."""
+    if event.type != "llm" or event.usage is None:
+        return 0.0
+    if prices is None:
+        return event.usage.total_tokens
+    price = prices.find(event.model)
+    return price.cost(event.usage) if price else 0.0
+
+
+def _reason(result: ReplayResult) -> str:
+    return str((result.trip or {}).get("message", "")).removeprefix("run: ")
+
+
+def _by_end(events: Sequence[Event]) -> list[int]:
+    return [index for _, index, ended in moments(events) if ended]
+
+
 def draw(result: ReplayResult, events: Sequence[Event], prices: Prices | None = None) -> Stage:
-    """Draw the replay: the recorded spending as a pencil line, the part the fuse allows in gold."""
-    in_cost = bool(prices) and _spending(events, prices, True)[-1:] > [0.0]
-    spent = _spending(events, prices, in_cost) or [0.0]
-    whole = spent[-1] or 1.0
-    stop = result.stopped_at
-    saved = float(result.saved.get("cost" if in_cost else "total_tokens", 0.0)) if stop is not None else 0.0
-    kept = whole - saved
-    share = f"{saved / whole:.0%}"
-    if stop is None:
-        verdict, marked = f"All {result.events} events stay within every limit.", "within every limit"
+    """Draw the replay over the calls in the order in which they ended: the recorded spending as a dashed red line,
+    the spending with the fuse in gold, and between them what could be saved."""
+    if prices is not None and not any(_spent(event, prices) for event in events):
+        prices = None
+    order, avoided = _by_end(events), set(result.avoided)
+    recorded = [0.0, *accumulate(_spent(events[index], prices) for index in order)]
+    fused = [0.0, *accumulate(0.0 if index in avoided else _spent(events[index], prices) for index in order)]
+    whole, saved = recorded[-1], recorded[-1] - fused[-1]
+    unit = _count if prices is None else _money
+    what = "tokens" if prices is None else "cost"
+    if result.stopped_at is None:
+        marked = "within every limit"
+        verdict = f"All {result.events} events stay {marked}."
     else:
-        marked = f"{share} of the {'cost' if in_cost else 'tokens'}"
-        verdict = f"Stopped at event {stop + 1} of {result.events}. {marked} never spent."
-    stage = Stage(1200, 640, f"brillQ Fuse: {verdict}", "Spending over the events of the run, and the point where the fuse stopped it.")
+        marked = f"{_share(saved, whole)} of the {what}" if saved else _calls(len(avoided)) if avoided else "nothing"
+        verdict = f"A stop at event {result.stopped_at + 1} of {result.events} would save {marked}."
+    lanes = _lanes(events) if len(events) <= 240 else []
+    deep = 11 * min(8, max((lane for *_, lane in lanes), default=0))
+    stage = Stage(1200, 640 + deep, f"brillQ Fuse: {verdict}", "A replay of a recorded run: its spending call by call, the point "
+                  "where the fuse would stop it, and the spending with the fuse. The saving is a potential one.")
     top = stage.heading("Fuse", verdict, marked, _reason(result))
-    left, right, floor, ceiling = 118.0, 1040.0, 556.0, max(top + 34, 214.0)
+    stage.text(1140, 62, "replay of a recorded run" + (": a potential saving" if avoided else ""), 17, colour="goldtext",
+               anchor="end", at=0.3)
+    left, right, floor, ceiling = 118.0, 1010.0, 556.0, max(top + 34, 214.0)
 
-    def at(index: float, value: float) -> tuple[float, float]:
-        return left + (right - left) * index / max(1, len(spent) - 1), floor - (floor - ceiling) * value / whole
+    def at(position: float, value: float) -> tuple[float, float]:
+        return left + (right - left) * position / max(1, len(order)), floor - (floor - ceiling) * value / (whole or 1.0)
 
-    line = [at(i, value) for i, value in enumerate(spent)]
-    unit = (lambda v: f"{_money(v)}") if in_cost else _count
-    if stop is not None:
-        past = line[stop:]
-        stage.area([*past, (right, floor), (past[0][0], floor)], "redwash", 1.5)
+    stop = len(order) if result.stopped_at is None else len(order) - len(result.under_way) - len(avoided)
+    past = [at(position, value) for position, value in enumerate(recorded)][stop:]
+    gold = [at(position, value) for position, value in enumerate(fused)]
+    if saved:
+        stage.area([*past, *reversed(gold[stop:])], "redwash", 1.5)
     stage.line((left, floor), (right + 26, floor), "ink", 2.2, 0.2, twice=True)
     stage.line((left, floor), (left, ceiling - 14), "ink", 2.2, 0.2, twice=True)
     stage.text(left - 12, floor + 5, "0", 15, "mono", "soft", "end", 0.4)
     stage.text(left - 12, ceiling + 5, unit(whole), 15, "mono", "soft", "end", 0.4)
-    stage.text(left, ceiling - 26, "cost" if in_cost else "tokens", 15, "title", "soft", "start", 0.4)
-    stage.text(right + 26, floor + 42, "events of the run", 15, "title", "soft", "end", 0.4)
-    for index, event in enumerate(events):
-        if len(events) <= 240:
-            x = at(index, 0)[0]
-            stage.dot((x, floor + 12), 2.6, "ink" if event.type == "tool" else "gold", 0.5 + 0.6 * index / len(events))
-    if stop is None:
-        stage.curve(line, "gold", 4.5, 0.8, 1.6)
-        stage.tick(line[-1][0] + 14, line[-1][1], 26, "gold", 2.3)
+    stage.text(left, ceiling - 26, what, 15, "title", "soft", "start", 0.4)
+    stage.text(right + 26, floor + 42 + deep, "calls of the run" + (", in the order in which they ended" if deep else ""), 15,
+               colour="soft", anchor="end", at=0.4)
+    for index, began, ended, lane in lanes:
+        colour = "faint" if index in avoided else "ink" if events[index].type == "tool" else "gold"
+        moment, y = 0.5 + 0.6 * ended / len(events), floor + 13 + 11 * min(8, lane)
+        if deep:
+            stage.curve([(at(began, 0)[0] + 2, y), (at(ended, 0)[0] - 2, y)], colour, 5, moment, 0.3)
+        else:
+            stage.dot((at(ended, 0)[0], y), 2.6, colour, moment)
+    if result.stopped_at is None:
+        stage.curve(gold, "gold", 4.5, 0.8, 1.6)
+        stage.tick(gold[-1][0] + 14, gold[-1][1], 26, "gold", 2.3)
         stage.note(left + 40, ceiling + 40, ["nothing to stop here"], 27, at=2.4)
         return stage
-    stage.curve(line[stop:], "red", 2.6, 1.5, 1.4, "7 8")
-    stage.curve(line[: stop + 1], "gold", 5, 0.7, 0.8)
-    x = line[stop][0]
-    stage.line((x, floor + 4), (x, ceiling - 8), "ink", 2.4, 1.3, twice=True)
-    _blown_fuse(stage, x, (ceiling + floor) / 2 - 30, 1.7)
-    near = x < 620
-    side = 1 if near else -1
-    anchor = "start" if near else "end"
-    stage.note(x + side * 66, ceiling + 22, [f"the fuse blew here, at {unit(kept)}"], 28, at=2.0, anchor=anchor)
-    stage.arrow((x + side * 60, ceiling + 18), (x + side * 24, (ceiling + floor) / 2 - 52), at=2.2, bend=0.25 * side)
-    middle = at(stop + (len(spent) - 1 - stop) * 0.72, 0)
-    if right - x > 330:
-        stage.note(middle[0] - 40, floor - 74, [f"{unit(saved)} never spent"], 32, "red", 2.4)
-    stage.dot(line[-1], 6, "red", 2.6)
-    stage.text(right + 14, line[-1][1] - 12, "without", 16, "title", "red", "start", 2.6)
-    stage.text(right + 14, line[-1][1] + 8, "the fuse", 16, "title", "red", "start", 2.6)
+    stage.curve(past, "red", 2.6, 1.5, 1.4, "7 8")
+    stage.curve(gold[: stop + 1], "gold", 5, 0.7, 0.8)
+    stage.curve(gold[stop:], "gold", 3, 1.7, 0.8)
+    x, level = gold[stop]
+    middle = (ceiling + floor) / 2
+    fuse = middle - 30 if abs(level - middle) > 75 else level + 40 if level < middle else level - 118  # beside the curve
+    stage.line((x, floor + 4 + deep), (x, ceiling - 8), "ink", 2.4, 1.3, twice=True)
+    _blown_fuse(stage, x, fuse, 1.7)
+    side, anchor = (1, "start") if x < 560 else (-1, "end")
+    words = [f"the fuse would blow here, at {unit(fused[stop])}"]
+    if result.under_way:
+        words.append(f"{_calls(len(result.under_way))} under way: {unit(fused[-1] - fused[stop])} more")
+    if side < 0 and level < ceiling + 90:  # the curve is up there, the room is below it
+        stage.note(x - 66, floor - 20 - 26 * len(words), words, 28, at=2.0, anchor=anchor)
+        stage.arrow((x - 60, floor - 24 - 26 * len(words)), (x - 26, fuse + 96), at=2.2, bend=0.2)
+    else:
+        stage.note(x + side * 66, ceiling + 22, words, 28, at=2.0, anchor=anchor)
+        stage.arrow((x + side * 60, ceiling + 18), (x + side * 24, fuse - 22), at=2.2, bend=0.25 * side)
+    place = stop + round((len(order) - stop) * 0.74)
+    high, low = at(place, recorded[place])[1], at(place, fused[place])[1]
+    if right - x > 330 and low - high > 60:
+        stage.note(at(place, 0)[0], (high + low) / 2 + 14, [f"{unit(saved)} could be saved"], 32, "red", 2.4, anchor="middle")
+    top, bottom = past[-1][1], gold[-1][1]
+    for y, name, value, colour, ink in ((top, "as recorded", whole, "red", "red"),
+                                        (min(max(bottom, top + 48), floor - 26), "with the fuse", fused[-1], "gold", "goldtext")):
+        stage.dot((right, top if colour == "red" else bottom), 6, colour, 2.6)
+        stage.text(right + 16, y - 4, name, 16, colour=ink, at=2.6)
+        stage.text(right + 16, y + 16, unit(value), 16, "mono", ink, at=2.6)
     return stage
 
 
+def _lanes(events: Sequence[Event]) -> list[tuple[int, int, int, int]]:
+    """For every event how many others had ended when it began, how many with it when it ended, and a lane in which it
+    overlaps with no other. All are in lane 0 when every call waited for the one before."""
+    ended, found = 0, []
+    began: dict[int, int] = {}
+    lanes: dict[int, int] = {}
+    busy: list[bool] = []
+    for _, index, ends in moments(events):
+        if ends:
+            ended += 1
+            found.append((index, began[index], ended, lanes[index]))
+            busy[lanes[index]] = False
+        else:
+            began[index] = ended
+            lane = busy.index(False) if False in busy else len(busy)
+            busy[lane:lane + 1] = [True]
+            lanes[index] = lane
+    return found
+
+
 def _blown_fuse(stage: Stage, x: float, y: float, at: float) -> None:
-    """A glass fuse with a snapped wire, drawn over the line where the run was stopped."""
+    """A glass fuse with a snapped wire, drawn over the line where the run would stop."""
     stage.box(x - 17, y, 34, 78, "ink", "card", 2, at)
     stage.box(x - 20, y - 12, 40, 14, "ink", "gold", 2, at)
     stage.box(x - 20, y + 76, 40, 14, "ink", "gold", 2, at)
@@ -106,27 +169,43 @@ def _blown_fuse(stage: Stage, x: float, y: float, at: float) -> None:
 
 
 def report(result: ReplayResult, events: Sequence[Event], prices: Prices | None = None) -> str:
-    """The HTML report: the picture, the figures and every event with what it had spent."""
+    """The HTML report: the picture, the figures and every event with what the run had spent by then."""
+    order, avoided, under_way = _by_end(events), set(result.avoided), set(result.under_way)
     used, saved = result.used, result.saved
-    facts: list[tuple[str, object]] = [
-        ("Model calls made", used["steps"]), ("Tool calls made", used["tool_calls"]),
-        ("Tokens spent", f"{used['usage']['total_tokens']:,}"), ("Cost", _money(used["cost"]) if prices else "no prices given")]
-    if result.stopped_at is not None:
-        facts += [("Tokens never spent", f"{saved['total_tokens']:,}"), ("Calls never made", saved["model_calls"] + saved["tool_calls"])]
-    tokens = _spending(events, prices, False)
-    rows = []
-    stop = result.stopped_at
-    for index, event in enumerate(events):
-        if stop is not None and index > stop + 5:
-            break
-        what = event.model or "model" if event.type == "llm" else event.name
+    tokens = sum(_spent(event, None) for event in events)
+    models = sum(event.type == "llm" for event in events)
+    spent = sum(_spent(event, prices) for event in events) if prices else 0.0
+    facts: list[tuple[str, object]]
+    if result.stopped_at is None:
+        facts = [("Model calls", f"{models:,}"), ("Tool calls", f"{len(events) - models:,}"), ("Tokens", f"{tokens:,.0f}"),
+                 ("Cost", _money(spent) if prices else "no prices given")]
+    else:
+        facts = [("Model calls with the fuse", f"{used['steps']:,} of {models:,}"),
+                 ("Tool calls with the fuse", f"{used['tool_calls']:,} of {len(events) - models:,}"),
+                 ("Tokens with the fuse", f"{used['usage']['total_tokens']:,} of {tokens:,.0f}"),
+                 ("Cost with the fuse", f"{_money(used['cost'])} of {_money(spent)}" if prices else "no prices given"),
+                 ("Potential saving", f"{saved['total_tokens']:,} tokens")]
+        if saved["seconds"]:
+            facts.append(("Time after the stop", f"{saved['seconds']:,.1f} s"))
+    rows, total, hidden, shown = [], 0.0, 0, 0
+    timed = any(event.time is not None or event.start is not None for event in events)
+    times = {(index, ended): seconds for seconds, index, ended in moments(events)}
+    for index in order:
+        event = events[index]
+        total += _spent(event, None)
+        shown += index in avoided
+        if index in avoided and shown > 5:
+            hidden += 1
+            continue
         detail = f"{event.usage.total_tokens:,} tokens" if event.usage is not None else str(event.error or event.result or "")[:160]
-        state = (cell("stopped", "bad") if index == stop else cell("avoided", "soft") if stop is not None and index > stop
-                 else cell("failed", "warn") if event.error else cell("ran", "good"))
-        rows.append([cell(index + 1), cell("model call" if event.type == "llm" else "tool call"), cell(what, "code"), cell(detail),
-                     cell(f"{tokens[index]:,.0f}"), state])
-    note = ""
-    if len(rows) < len(events):
-        note = f"<p>{cell(f'{len(events) - len(rows)} more recorded events after these, all avoided.', 'soft')}</p>"
-    table = grid(["#", "Event", "Name", "Result", "Tokens so far", "With the fuse"], rows)
-    return page(draw(result, events, prices), facts, [section("Event by event", table + note)], "brillq-fuse")
+        state = (cell("would not begin", "soft") if index in avoided else cell("trips the fuse", "bad") if index == result.stopped_at
+                 else cell("under way at the stop, counts as spent", "warn") if index in under_way
+                 else cell("failed", "warn") if event.error else cell("runs", "good"))
+        rows.append([cell(index + 1), cell("model call" if event.type == "llm" else "tool call"),
+                     cell(event.model or "model" if event.type == "llm" else event.name, "code"), cell(detail),
+                     *([cell(f"{times[index, False]:,.1f} – {times[index, True]:,.1f} s")] if timed else []),
+                     cell(f"{total:,.0f}"), state])
+    note = f"<p>{cell(f'{hidden:,} more recorded events would not begin.', 'soft')}</p>" if hidden else ""
+    table = grid(["#", "Event", "Name", "Result", *(["Time"] if timed else []), "Tokens so far", "With the fuse"], rows)
+    meaning = [section("What the saving says", f"<p>{cell(MEANING)}</p>")] if result.stopped_at is not None else []
+    return page(draw(result, events, prices), facts, [*meaning, section("Event by event", table + note)], "brillq-fuse")

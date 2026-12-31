@@ -1,7 +1,7 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/result-dark.svg">
-    <img src="docs/result-light.svg" alt="Spending of a run that loops: the fuse blows at event 8 of 82 and 97% of the cost is never spent" width="100%">
+    <img src="docs/result-light.svg" alt="A replay of a recorded run that loops: a stop at event 8 of 82 would save 97% of the cost" width="100%">
   </picture>
 </p>
 
@@ -36,7 +36,7 @@
   </tr>
   <tr>
     <td width="50%" valign="top"><b>👥 One budget for a whole team</b><br>Every sub-agent has its own limits, and all of them draw on one shared budget.</td>
-    <td width="50%" valign="top"><b>⏪ Replays yesterday</b><br>Run a recorded log or an OTLP trace through the fuse and see what it would have saved.</td>
+    <td width="50%" valign="top"><b>⏪ Replays yesterday</b><br>Run a recorded log or an OTLP trace through the fuse and see what it could have saved, also when agents worked in parallel.</td>
   </tr>
 </table>
 
@@ -54,7 +54,7 @@ brillq-fuse demo
   </picture>
 </p>
 
-The demo runs in about a second on built-in sample data, with no API key, no network and no configuration, and the animation shows its real output. The run is a recorded example with example prices; the savings are computed by replaying it. If the command is not found, `python -m brillq_fuse demo` does the same.
+The demo runs in about a second on built-in sample data, with no API key, no network and no configuration, and the animation shows its real output. The run is a recorded example with example prices; the saving is a potential one, computed by replaying it. If the command is not found, `python -m brillq_fuse demo` does the same.
 
 ## 🎨 Every result is a picture
 
@@ -68,11 +68,11 @@ brillq-fuse demo --report demo.html
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/more-dark.svg">
-    <img src="docs/more-light.svg" alt="A second run, without a loop: 24 searches, each reading a longer conversation, stopped by a cost limit." width="100%">
+    <img src="docs/more-light.svg" alt="A replay of a second run: four researchers at the same time, stopped by a cost limit. Three calls are under way at the stop and count as spent; what had not begun, 56% of the cost, could be saved." width="100%">
   </picture>
 </p>
 
-<p align="center"><sub>A second run, without a loop: 24 searches, each reading a longer conversation, stopped by a cost limit. Both pictures on this page are drawn by the tool from a real result.</sub></p>
+<p align="center"><sub>A second run: four researchers work at the same time until a cost limit stops them. Three calls are under way at the stop and count as spent, so only what had not begun could be saved. Both pictures on this page are drawn by the tool from a real result.</sub></p>
 
 ## 🆚 Side by side
 
@@ -85,7 +85,7 @@ brillq-fuse demo --report demo.html
 | Notices tools that fail again and again | — | — | ✅ |
 | Shared budget for sub-agents | — | — | ✅ |
 | Tells the model what is left | — | — | ✅ |
-| Shows what a limit would have saved on past runs | — | — | ✅ |
+| Shows what a limit could have saved on past runs | — | — | ✅ |
 
 ## 📏 Measured on data made by others
 
@@ -94,13 +94,13 @@ brillq-fuse demo --report demo.html
     <source media="(max-width: 700px) and (prefers-color-scheme: dark)" srcset="docs/measured-phone-dark.svg">
     <source media="(max-width: 700px)" srcset="docs/measured-phone-light.svg">
     <source media="(prefers-color-scheme: dark)" srcset="docs/measured-dark.svg">
-    <img src="docs/measured-light.svg" alt="24 of 100 tokens of failed runs come after its stop. Tokens of failed runs after the stop (1,920 runs of customer service agents): brillQ Fuse, default limits 24.1%, three equal calls in a row 8.0%. Failed runs stopped (3,670 runs from three collections): brillQ Fuse, default limits 6.4%, three equal calls in a row 3.5%. Successful runs stopped by mistake (4,881 runs from the same collections): brillQ Fuse, default limits 1.9%, three equal calls in a row 1.5%. Missed: runs that fail without going in circles, and repeats that are not exact." width="100%">
+    <img src="docs/measured-light.svg" alt="24 of 100 tokens of failed runs come after its stop. A replay of recorded runs: a potential saving. Tokens of failed runs after the stop (1,920 runs of customer service agents): brillQ Fuse, default limits 24.1%, three equal calls in a row 8.0%. Failed runs stopped (3,670 runs from three collections): brillQ Fuse, default limits 6.4%, three equal calls in a row 3.5%. Successful runs stopped by mistake (4,881 runs from the same collections): brillQ Fuse, default limits 1.9%, three equal calls in a row 1.5%. Missed: runs that fail without going in circles, and repeats that are not exact." width="100%">
   </picture>
 </p>
 
 [tau-bench](https://github.com/sierra-research/tau-bench), [tau2-bench](https://github.com/sierra-research/tau2-bench) and [AgentDojo](https://github.com/ethz-spylab/agentdojo) hold 8,551 recorded runs of real models that use tools, and say for every run whether it did its task. brillQ Fuse replayed them with its default limits.
 
-- **Runs that go in circles are few, and expensive.** Of the failed runs 6.4% are stopped. In tau2-bench, where the tokens were recorded, 24.1% of all tokens of failed runs come after the stop. A rule that waits for three equal calls in a row would save 8.0%.
+- **Runs that go in circles are few, and expensive.** Of the failed runs 6.4% are stopped. In tau2-bench, where the tokens were recorded, 24.1% of all tokens of failed runs come after the stop; with a rule that waits for three equal calls in a row it is 8.0%. This is a potential saving: the runs were recorded without a fuse, and what a program does after a stop, such as another attempt, has a cost of its own.
 - **A repeat is not always a mistake.** Of the successful runs 1.9% are stopped too: the agent had repeated itself and would still have found its way. An agent that talks with people looks up the same record again and needs higher limits.
 - **What it misses** is every failed run that never repeats itself, and that is most of them. A fuse limits waste, it does not find wrong answers. More in [validation/README.md](validation/README.md).
 
@@ -112,7 +112,7 @@ Agents fail expensively. A model asks for the same search again and again, two t
 
 brillQ Fuse is a circuit breaker for agent runs. It watches every model call and tool call and stops the run as soon as a rule is broken: a budget for tokens, cost, time or steps, the same call repeated with the same arguments, a cycle, a call that keeps returning the same result, or a streak of errors. Checks run before the expensive call where possible, so the wasted call is never made, and sub-agents can share one budget.
 
-Use it in every agent that runs unattended. A recorded run can be replayed to see where the fuse would have stopped it and how much that would have saved.
+Use it in every agent that runs unattended. A recorded run can be replayed to see where the fuse would have stopped it and how much that could have saved.
 
 ## ✨ What it does
 
@@ -200,7 +200,7 @@ system_prompt += "\n" + fuse.budget_note()
 
 ## ⏪ Replay a past run
 
-How much would the limits have saved? Replay a recorded run:
+How much could the limits have saved? Replay a recorded run:
 
 ```bash
 brillq-fuse replay run.jsonl --max-cost 1.5 --prices prices.json
@@ -208,12 +208,23 @@ brillq-fuse replay trace.json --max-error-streak 3 --json   # OTLP JSON trace
 ```
 
 ```text
-13 events: 3 model calls, 3 tool calls, 3,300 tokens, cost 0.0042 up to the stop.
-Stopped at event 6: run: search returned the same result 3 times in a row.
-Avoided: 4 model calls, 3 tool calls, 4,400 tokens, cost 0.0056.
+A replay of 13 events. The fuse would stop the run at event 6: search returned the same result 3 times in a row.
+Spent with the fuse: 3 model calls, 3 tool calls, 3,300 tokens, cost 0.0042.
+Potential saving: 4 model calls, 3 tool calls, 4,400 tokens, cost 0.0056.
 ```
 
 Input is either JSON Lines (`{"type": "llm", "model": ..., "usage": {...}}` and `{"type": "tool", "name": ..., "args": ..., "result": ..., "error": ...}`) or an OpenTelemetry trace exported as OTLP JSON with the GenAI semantic conventions.
+
+**Calls that overlap.** Agents may work in parallel: every call begins and ends in the replay when it did in the run. A call counts when it ends. When the fuse trips, no further call begins. What is under way still ends and counts as spent, because it has been sent and is paid for. Traces hold the times; in JSON Lines give them as `"start"` and `"time"` (the end), in seconds since the start of the run.
+
+**Potential and real savings.** They are two different things, and the tool never mixes them:
+
+| | What it shows |
+|---|---|
+| A replay | a **potential** saving: what the limits would have spared in this recorded run if the program had ended it at the stop |
+| A fuse in production | what **was spent** until the stop, in `fuse.report()`. It names no saving, because nobody can know what the calls that it stopped would have cost |
+
+To measure what the limits save in production, give your agent the same tasks with and without them and compare the cost.
 
 ## 🤖 Agent Skill
 
@@ -226,6 +237,7 @@ Input is either JSON Lines (`{"type": "llm", "model": ..., "usage": {...}}` and 
 - Token, cost and time budgets are checked before a call and again when it is recorded. One call, or several calls running at the same time, can go past them; the next call is stopped.
 - Loop rules look at one fuse: a cycle between two sub-agents with a child fuse each is not detected.
 - Token counts come from the provider's response. Streaming responses must be recorded once, with the final usage.
+- A recording that does not say when calls began is replayed as if each had waited for the one before it. If some of them ran in parallel, the saving can come out too high.
 
 ## 🧰 The brillQ family
 

@@ -24,7 +24,8 @@ compatibility: Requires Python 3.10+ and the brillq-fuse package (pip install gi
 
 ## Choosing limits
 
-- Start from a recorded run: `brillq-fuse replay run.jsonl --max-steps 30` shows where the run would stop and what it would save.
+- Start from a recorded run: `brillq-fuse replay run.jsonl --max-steps 30` shows where the run would stop and what that could save. It is a replay, so report the figure as a potential saving, not as one made in production.
+- If the agents of the run worked in parallel, the recording needs the time at which each call began and ended: a trace has both, in JSON Lines they are `"start"` and `"time"`.
 - Keep `max_identical_calls` low (3 or 4) unless a tool is meant to be polled; for polling tools rely on `max_no_progress` instead.
 - An agent that talks with people looks up the same record again although the run goes well. Give it higher limits, such as `max_no_progress=4` and `max_identical_calls=6`.
 - `max_error_streak` of 3 to 5 stops runs against a broken service.

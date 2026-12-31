@@ -220,7 +220,8 @@ def test_replay_cli_jsonl(tmp_path, capsys):
     prices.write_text(json.dumps({"gpt-x": [1.0, 4.0]}), encoding="utf-8")
     assert main(["replay", str(path), "--prices", str(prices)]) == 1
     out = capsys.readouterr().out
-    assert "Stopped at event 6" in out and "Avoided: 4 model calls, 3 tool calls" in out
+    assert "would stop the run at event 6: search returned the same result 3 times in a row." in out
+    assert "Potential saving: 4 model calls, 3 tool calls, 4,400 tokens" in out
     assert main(["replay", str(path), "--max-no-progress", "0", "--max-identical-calls", "0"]) == 0
 
 

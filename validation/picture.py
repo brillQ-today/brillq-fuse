@@ -77,6 +77,7 @@ GROUPS = [
 ]
 MARKED = f"{GROUPS[0].bars[0].percent:.0f} of 100 tokens"
 VERDICT = f"{MARKED} of failed runs come after its stop."
+REPLAYED = "replay of recorded runs: a potential saving"
 STOPPED = FIGURES["tau2-bench"]["failed runs stopped"]["fuse"]["percent"]
 WHOSE = f"In the runs of tau2-bench the fuse stops {STOPPED:.0f} of 100 failed ones, and those are the expensive ones."
 WEAK = "Missed:"
@@ -105,8 +106,10 @@ def draw(phone: bool = False) -> Stage:
     room, left, full = (520, 60.0, 400.0) if phone else (1080, 470.0, 530.0)
     stage = Stage(room + 120, 0, f"{NAME}: {VERDICT}", describe())
     y = stage.heading(NAME, VERDICT, MARKED, "" if phone else WHOSE, limit=room) + 46
-    if phone:
-        for line in wrap(WHOSE, room, 19, lines=9):
+    if not phone:
+        stage.text(60 + room, 62, REPLAYED, 17, colour="goldtext", anchor="end", at=0.3)
+    else:
+        for line in wrap(f"A {REPLAYED}. {WHOSE}", room, 19, lines=9):
             stage.text(60, y - 34, line, 19, colour="soft", at=0.3)
             y += 26
         y += 6
@@ -147,7 +150,7 @@ def draw(phone: bool = False) -> Stage:
 
 def describe() -> str:
     """The figures in words, for people who do not see the picture."""
-    return " ".join(f"{group.title} ({group.about}): " + ", ".join(f"{bar.label} {bar.percent:.1f}%" for bar in group.bars) + "."
+    return f"A {REPLAYED}. " + " ".join(f"{group.title} ({group.about}): " + ", ".join(f"{bar.label} {bar.percent:.1f}%" for bar in group.bars) + "."
                     for group in GROUPS) + f" {WEAK} {MISSED}"
 
 

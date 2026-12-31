@@ -68,7 +68,7 @@ With `max_no_progress=4` instead of 3, Fuse stops 1.4% [1.1, 1.8] of the success
 
 ## Limits
 
-- The runs were recorded without Fuse. What an agent or its caller would do after a stop is not measured.
+- The runs were recorded without Fuse, so the tokens after the stop are a potential saving, not one made in production. What an agent or its caller would do after a stop, and what that would cost, is not measured.
 - Many runs are trials of the same tasks by the same models, so the true uncertainty is larger than the intervals say. The figures on marked loops rest on 42 and 7 runs.
 - "Resource Abuse" is wider than a loop. It also covers searches that are only alike.
 - The logs of MAST hold no tool results, so the rule for equal results cannot work there. Some hold several attempts. Each attempt got a fuse of its own, the mark is for the whole log. Lines that the logger wrote several times are counted once.

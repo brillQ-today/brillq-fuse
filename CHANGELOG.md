@@ -9,7 +9,7 @@ First public release.
 - Usage reading for OpenAI Chat Completions and Responses, Anthropic, Gemini and Amazon Bedrock.
 - Price tables with glob patterns and cached input and cache write prices.
 - Child fuses with a shared parent budget, warnings, flag mode, budget note for prompts, report.
-- `brillq-fuse replay` for JSON Lines event logs and OTLP JSON traces.
+- `brillq-fuse replay` for JSON Lines event logs and OTLP JSON traces, also of agents that work in parallel: calls under way at the stop count as spent, and what had not begun is shown as a potential saving.
 - Measured on 8,551 recorded runs of tau-bench, tau2-bench and AgentDojo, and on loops that people marked (`validation/`).
 - Agent Skill in `skills/brillq-fuse`.
 - `brillq-fuse demo`: a tour on built-in sample data that needs no setup, and an overview when the command is run without arguments.

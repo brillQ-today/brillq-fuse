@@ -14,7 +14,7 @@ from brillq_fuse.cli import main
 
 PROG = "brillq-fuse"
 DEBUG = "BRILLQ_DEBUG"
-PHRASES = ['of the cost avoided']
+PHRASES = ['A potential saving of 97% of the cost']
 ESCAPE = "\x1b["
 
 

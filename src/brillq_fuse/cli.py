@@ -18,7 +18,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="brillq-fuse",
         description="Replay a recorded agent run (JSON Lines events or OTLP JSON traces) "
-        "against budgets and loop rules, and show where it would have stopped.",
+        "against budgets and loop rules, and show where it would have stopped and what that could have saved.",
     )
     parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -73,20 +73,30 @@ def _main(argv: list[str] | None = None) -> int:
         echo(json.dumps(result.__dict__, indent=2, default=str))
         return 1 if result.stopped_at is not None else 0
     used = result.used
-    echo(f"{result.events} events: {used['steps']} model calls, {used['tool_calls']} tool calls, "
-          f"{used['usage']['total_tokens']:,} tokens, cost {used['cost']:.4f}{'' if result.trip is None else ' up to the stop'}.")
+    spent = _calls(used["steps"], used["tool_calls"], used["usage"]["total_tokens"], used["cost"])
     if result.stopped_at is None or result.trip is None:
+        echo(f"{result.events} events: {spent}.")
         echo("The run stays within every limit.")
     else:
-        echo(f"Stopped at event {result.stopped_at + 1}: {result.trip['message']}.")
         saved = result.saved
-        echo(f"Avoided: {saved['model_calls']} model calls, {saved['tool_calls']} tool calls, "
-              f"{saved['total_tokens']:,} tokens, cost {saved['cost']:.4f}.")
+        after = "" if result.stopped_after is None else f", after {result.stopped_after:,.1f} s"
+        echo(f"A replay of {result.events} events. The fuse would stop the run at event {result.stopped_at + 1}{after}: "
+             f"{result.trip['message'].removeprefix('run: ')}.")
+        echo(f"Spent with the fuse: {spent}.")
+        if result.under_way:
+            echo(f"That includes {len(result.under_way)} under way at the stop: event "
+                 + ", ".join(str(index + 1) for index in result.under_way) + ".")
+        echo("Potential saving: "
+             + _calls(saved["model_calls"], saved["tool_calls"], saved["total_tokens"], saved["cost"]) + ".")
     if used["unpriced_models"]:
         echo("No price for: " + ", ".join(used["unpriced_models"]))
     if used["unmetered_calls"]:
         echo(f"Model calls without usage: {used['unmetered_calls']}")
     return 0 if result.stopped_at is None else 1
+
+
+def _calls(models: int, tools: int, tokens: int, cost: float) -> str:
+    return f"{models} model calls, {tools} tool calls, {tokens:,} tokens, cost {cost:.4f}"
 
 
 def main(argv: list[str] | None = None) -> int:

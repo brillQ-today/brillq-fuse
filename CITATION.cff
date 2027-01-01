@@ -2,7 +2,7 @@ cff-version: 1.2.0
 message: If you use this software, please cite it as follows.
 type: software
 title: "brillQ Fuse: a circuit breaker for AI agents that loop or overspend"
-abstract: "Circuit breaker for AI agents: stop a run on token, cost, time or step budgets, repeated tool calls, cycles, no progress and error streaks."
+abstract: "Circuit breaker for AI agents: stop a run on token, cost, time or step budgets, on tool calls that bring nothing new, and on error streaks."
 authors:
   - name: Bernadeta Jakubczak / Ava Bernadeta Brill
     orcid: https://orcid.org/0009-0006-8869-0967

@@ -17,7 +17,7 @@ compatibility: Requires Python 3.10+ and the brillq-fuse package (pip install gi
    ```
    Add `max_cost` only together with a price table taken from the provider's current price list. Never invent prices. Without the table, `max_cost` is refused.
 3. Before every model call run `fuse.before_llm()`; after it run `fuse.record_llm(response)`.
-4. Around every tool call run `fuse.before_tool(name, args)` and `fuse.after_tool(name, args, result)` (or `error=exc`), or decorate tool functions with `@fuse.tool`.
+4. Around every tool call run `call = fuse.before_tool(name, args)` and `fuse.after_tool(call, result=result)` (or `error=exc`), or decorate tool functions with `@fuse.tool`. Give the arguments that the model wrote: a context object that differs each time would hide every repeat.
 5. Catch `FuseTripped` at the top of the run. Stop the run, keep the partial result, and report `stop.trip.reason` and `stop.trip.message` to the user.
 6. For sub-agents use `fuse.child("name", Limits(...))` so all of them share the parent budget.
 7. Optionally add `fuse.budget_note()` to the system prompt each turn.
@@ -26,13 +26,17 @@ compatibility: Requires Python 3.10+ and the brillq-fuse package (pip install gi
 
 - Start from a recorded run: `brillq-fuse replay run.jsonl --max-steps 30` shows where the run would stop and what that could save. It is a replay, so report the figure as a potential saving, not as one made in production.
 - If the agents of the run worked in parallel, the recording needs the time at which each call began and ended: a trace has both, in JSON Lines they are `"start"` and `"time"`.
-- Keep `max_identical_calls` low (3 or 4) unless a tool is meant to be polled; for polling tools rely on `max_no_progress` instead.
-- An agent that talks with people looks up the same record again although the run goes well. Give it higher limits, such as `max_no_progress=4` and `max_identical_calls=6`.
-- `max_error_streak` of 3 to 5 stops runs against a broken service.
+- Two loop rules are on by default. `max_no_progress` (4) is the number of calls in a row that bring nothing the run has not seen: no other call and no other result. `max_error_streak` (5) is the number of calls in a row that fail, so there is room for four retries. Keep both unless a recorded run that went well trips.
+- Name a tool that waits for something, such as a job, in `Limits(may_repeat=("get_job_status",))`, and set `max_seconds`. Do not raise `max_no_progress` for it.
+- An agent that talks with people looks up the same record again although the run goes well. Give it `max_no_progress=8`, or a child fuse for each message.
 
 ## Checking the work
 
-Write a test that feeds the fuse a fake run with a loop (the same tool call with the same arguments) and confirm it raises `FuseTripped` with reason `identical_calls` or `cycle`.
+Write a test that feeds the fuse a fake run with a loop (the same tool call with the same result, five times) and confirm it raises `FuseTripped` with reason `no_progress`. Feed it a run that goes well too, and confirm that it does not trip.
+
+## Measuring what it saves
+
+Let the fuse watch first: `Fuse(limits, raise_on_trip=False)`. At the end of every run append `json.dumps(fuse.report())` to a file. `brillq-fuse savings reports.jsonl` adds up what the runs spent after their trips. This figure is measured, the one of a replay is potential: name them so, and never add them together.
 
 ## Show the result to a person
 

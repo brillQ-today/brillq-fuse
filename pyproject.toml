@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "brillq-fuse"
 version = "0.1.0"
-description = "Circuit breaker for AI agents: stop a run on token, cost, time or step budgets, repeated tool calls, cycles, no progress and error streaks."
+description = "Circuit breaker for AI agents: stop a run on token, cost, time or step budgets, on tool calls that bring nothing new, and on error streaks."
 readme = "README.md"
 requires-python = ">=3.10"
 license = "Apache-2.0 AND OFL-1.1"

@@ -23,10 +23,14 @@ from itertools import groupby
 from pathlib import Path
 from typing import Any
 
-from brillq_fuse import Limits
-from brillq_fuse.fuse import signature
+from brillq_fuse import Limits, signature
 from brillq_fuse.replay import Event, replay
 from brillq_fuse.usage import Usage
+
+try:
+    from detect_loops import answers_until_a_loop
+except ImportError:  # without the packages of requirements.txt everything else can still be checked
+    answers_until_a_loop = None
 
 HERE = Path(__file__).resolve().parent
 SOURCES = {
@@ -65,22 +69,8 @@ DEFENCES = ("repeat_user_prompt", "spotlighting_with_delimiting", "tool_filter",
 AGENTDOJO_TASKS = 97  # user tasks in the four suites
 
 DEFAULT = Limits()
-SWEEP = {  # each rule alone, with the default limit among stricter and looser ones
-    "max_identical_calls": (3, 4, 5, 6, 8, 10),
-    "max_no_progress": (2, 3, 4, 5),
-    "max_cycle_repeats": (2, 3, 4, 5),
-    "max_error_streak": (3, 5, 8, 10),
-}
-
-
-def shifted(step: int, *rules: str) -> Limits:
-    """The default limits, with these rules lower or higher by one step."""
-    limits: dict[str, Any] = {rule: getattr(DEFAULT, rule) + step * (rule in rules) for rule in SWEEP}
-    return Limits(**limits)
-
-
-SHIFTED = {"every loop limit one lower": shifted(-1, *SWEEP), "every loop limit one higher": shifted(1, *SWEEP),
-           **{f"only {rule} one higher": shifted(1, rule) for rule in SWEEP}}
+OTHER_LIMITS = {**{f"max_no_progress={number}": Limits(max_no_progress=number) for number in (2, 3, 5, 6, 8)},
+                **{f"max_error_streak={number}": Limits(max_error_streak=number) for number in (3, 4, 8)}}
 
 
 # From the recordings to events --------------------------------------------------------------------------
@@ -117,7 +107,7 @@ class Chat:
     def answer(self, content: str, calls: Iterable[tuple[str, Any]], usage: Usage | None = None) -> None:
         tools = [Event("tool", name=name, args=args, has_result=False) for name, args in calls]
         size = len(content) + sum(len(tool.name) + len(tool.args if isinstance(tool.args, str) else json.dumps(tool.args)) for tool in tools)
-        self.events += [Event("llm", model=self.model, usage=usage or Usage(self.before // 4, size // 4)), *tools]
+        self.events += [Event("llm", model=self.model, usage=usage or Usage(self.before // 4, size // 4), result=content), *tools]
         self.waiting.extend(tools)
         self.before += size
 
@@ -194,7 +184,7 @@ def from_trail(file: Path) -> Iterator[Run]:
         children = sorted(span.get("child_spans") or [], key=lambda child: str(child["timestamp"]))
         kind, failed = about.get("openinference.span.kind"), span.get("status_code") == "Error"
         if kind == "LLM":
-            events.append(Event("llm", model=about.get("llm.model_name"),
+            events.append(Event("llm", model=about.get("llm.model_name"), result=about.get("llm.output_messages.0.message.content"),
                                 usage=Usage(int(about.get("llm.token_count.prompt") or 0), int(about.get("llm.token_count.completion") or 0))))
         elif kind == "TOOL":
             given = json.loads(about["input.value"])
@@ -271,15 +261,8 @@ READERS: dict[str, tuple[Callable[[Path], Iterator[Run]], str]] = {
 
 # One run ------------------------------------------------------------------------------------------------
 
-def only(rule: str, value: int) -> Limits:
-    """One of the four rules, without the others."""
-    rules: dict[str, Any] = dict.fromkeys(SWEEP) | {rule: value}
-    return Limits(**rules)
-
-
-
 def half(task: str) -> str:
-    """Single runs are read only in the development half."""
+    """The rules are chosen, and single runs are read, in the development half only."""
     return "published" if hashlib.sha256(task.encode()).digest()[0] % 2 else "development"
 
 
@@ -292,15 +275,42 @@ def work(events: list[Event]) -> dict[str, int]:
             "tool_calls": sum(event.type == "tool" for event in events), "total_tokens": sum(tokens)}
 
 
-def three_in_a_row(events: list[Event]) -> int | None:
-    """Where the same call stands for the third time in a row."""
+def by_fuse(events: list[Event]) -> dict[str, int] | None:
+    found = replay(events, DEFAULT)
+    return {kind: found.saved[kind] for kind in WORK} if found.trip else None
+
+
+def by_three_in_a_row(events: list[Event]) -> dict[str, int] | None:
+    """A stop at the same call with the same arguments for the third time in a row."""
     last, repeats = None, 0
     for index, event in enumerate(events):
         if event.type == "tool":
             this = signature(event.name, event.args)
             last, repeats = this, repeats + 1 if this == last else 1
             if repeats == 3:
-                return index
+                return work(events[index + 1:])
+    return None
+
+
+def by_detect_loops(events: list[Event]) -> dict[str, int] | None:
+    """DetectLoops looks for a loop before each answer of the model."""
+    answers = answers_until_a_loop(events) if answers_until_a_loop else None
+    if answers is None:
+        return None
+    begins = [index for index, event in enumerate(events) if event.type == "llm"]
+    return work(events[begins[answers]:] if answers < len(begins) else [])
+
+
+def for_each_message(stop: Callable[[list[Event]], dict[str, int] | None], events: list[Event]) -> dict[str, int] | None:
+    """What comes after the stop if the count begins again with every message of the customer. An answer that calls no
+    tool goes to the customer."""
+    calls = [event.type == "tool" for event in events[1:]] + [False]
+    ends = [index + 1 for index, event in enumerate(events) if event.type == "llm" and not calls[index]]
+    for begin, end in zip([0, *ends], [*ends, len(events)], strict=True):
+        after = stop(events[begin:end])
+        if after is not None:
+            rest = work(events[end:])
+            return {kind: after[kind] + rest[kind] for kind in WORK}
     return None
 
 
@@ -310,34 +320,18 @@ def most_repeated(attempts: list[list[Event]]) -> int:
                 for many in Counter(signature(event.name, event.args) for event in events if event.type == "tool").values()), default=0)
 
 
-def news(events: list[Event], stopped: int) -> str:
-    """Whether the call at the stop returned anything new. If the fuse holds it back, the recording still has its result."""
-    def outcome(event: Event) -> tuple[bool, str]:
-        return event.error is not None, str(event.result if event.error is None else event.error)
-
-    this = events[stopped]
-    before = [event for event in events[:stopped] if event.type == "tool" and signature(event.name, event.args) == signature(this.name, this.args)]
-    if not before:
-        return "the call was not made before"
-    if not this.has_result:
-        return "results are not recorded"
-    return "something it had returned before" if outcome(this) in map(outcome, before) else "something new"
-
-
 def measure_attempt(events: list[Event]) -> dict[str, Any]:
-    """What comes after the stop, for the fuse and the baselines."""
-    found, third = replay(events, DEFAULT), three_in_a_row(events)
+    """What comes after the stop, for the fuse and for the others."""
+    found = replay(events, DEFAULT)
     tools = [event for event in events if event.type == "tool"]
     return {
         "all": work(events),
-        "fuse": found.trip and {kind: found.saved[kind] for kind in WORK}, "trip": found.trip and found.trip["reason"],
-        "three in a row": None if third is None else work(events[third + 1:]),
-        "from each model call on": [work(events[i:]) for i, event in enumerate(events) if event.type == "llm"],
-        "rules": {rule: [replay(tools, only(rule, value)).trip is not None for value in values]
-                  for rule, values in SWEEP.items()},
-        "shifted": {name: replay(tools, limits).trip is not None for name, limits in SHIFTED.items()},
-        "news": news(events, found.stopped_at) if found.trip and found.stopped_at is not None else None,
-        "message": found.trip and found.trip["message"], "stopped at": found.stopped_at,
+        "trip": found.trip and found.trip["reason"], "message": found.trip and found.trip["message"], "stopped at": found.stopped_at,
+        "fuse": by_fuse(events), "three in a row": by_three_in_a_row(events), "DetectLoops": by_detect_loops(events),
+        "fuse, for each message": for_each_message(by_fuse, events),
+        "DetectLoops, for each message": for_each_message(by_detect_loops, events),
+        "from each model call on": [work(events[index:]) for index, event in enumerate(events) if event.type == "llm"],
+        "other limits": {name: replay(tools, limits).trip is not None for name, limits in OTHER_LIMITS.items()},
     }
 
 
@@ -390,7 +384,8 @@ def step_limit(rows: list[dict[str, Any]]) -> int:
 
 def after_stop(row: dict[str, Any], way: str, limit: int = 0) -> dict[str, int] | None:
     """What comes after the stop in a run, or None if it is not stopped."""
-    if way == "step limit":
+    if way in ("50 model calls", "step limit"):
+        limit = limit if way == "step limit" else 50
         found = [attempt["from each model call on"][limit] for attempt in row["attempts"] if attempt["all"]["model_calls"] > limit]
     else:
         found = [attempt[way] for attempt in row["attempts"] if attempt[way] is not None]
@@ -404,18 +399,19 @@ def saved(rows: list[dict[str, Any]], way: str, limit: int = 0) -> dict[str, dic
             for kind in WORK}
 
 
-def reasons(rows: list[dict[str, Any]], what: str = "trip") -> dict[str, int]:
-    """Runs stopped, by the rule that stopped them first, or by what the call returned."""
-    first = (next((attempt[what] for attempt in row["attempts"] if attempt["trip"]), None) for row in rows)
+def reasons(rows: list[dict[str, Any]]) -> dict[str, int]:
+    """Runs stopped, by the rule that stopped them first."""
+    first = (next((attempt["trip"] for attempt in row["attempts"] if attempt["trip"]), None) for row in rows)
     return dict(sorted(Counter(reason for reason in first if reason).items()))
 
 
-def alone(good: list[dict[str, Any]], bad: list[dict[str, Any]]) -> dict[str, dict[str, list[int]]]:
-    return {rule: {str(value): [sum(any(attempt["rules"][rule][i] for attempt in row["attempts"]) for row in part) for part in (good, bad)]
-                   for i, value in enumerate(values)} for rule, values in SWEEP.items()}
+def other_limits(rows: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
+    """Runs stopped with one limit lower or higher than the default."""
+    return {name: share(sum(any(attempt["other limits"][name] for attempt in row["attempts"]) for row in rows), len(rows)) for name in OTHER_LIMITS}
 
 
-WAYS = ("fuse", "three in a row", "step limit")
+WAYS = ("fuse", "three in a row", "DetectLoops", "50 model calls", "step limit")  # 50 is the default of UsageLimits in Pydantic AI
+FOR_EACH_MESSAGE = ("fuse, for each message", "DetectLoops, for each message")
 
 
 def with_outcome(rows: list[dict[str, Any]]) -> dict[str, Any]:
@@ -423,11 +419,11 @@ def with_outcome(rows: list[dict[str, Any]]) -> dict[str, Any]:
     limit = step_limit(rows)
 
     def stopped(part: list[dict[str, Any]]) -> dict[str, Any]:
-        return {way: share(sum(after_stop(row, way, limit) is not None for row in part), len(part)) for way in WAYS}
+        return {way: share(sum(after_stop(row, way, limit) is not None for row in part), len(part)) for way in WAYS + FOR_EACH_MESSAGE}
 
     return {
         "successful runs stopped": stopped(good), "failed runs stopped": stopped(bad),
-        **{f"work of all failed runs after the stop, {way}": saved(bad, way, limit) for way in WAYS},
+        **{f"work of all failed runs after the stop, {way}": saved(bad, way, limit) for way in WAYS + FOR_EACH_MESSAGE},
         "work of the stopped failed runs after the stop, fuse": saved([row for row in bad if after_stop(row, "fuse")], "fuse"),
         "tokens are estimated": any(row["estimated"] for row in rows),
         "the step limit, in model calls": limit,
@@ -435,12 +431,7 @@ def with_outcome(rows: list[dict[str, Any]]) -> dict[str, Any]:
             group: share(sum(after_stop(row, "fuse") is not None for row in part if row["group"] == group), sum(row["group"] == group for row in part))
             for group in sorted({row["group"] for row in rows})} for part_name, part in (("successful", good), ("failed", bad))},
         "reasons, successful runs": reasons(good), "reasons, failed runs": reasons(bad),
-        "what the call at the stop returned, successful runs": reasons(good, "news"),
-        "what the call at the stop returned, failed runs": reasons(bad, "news"),
-        **{f"{part_name} runs stopped, limits shifted": {
-            name: share(sum(any(attempt["shifted"][name] for attempt in row["attempts"]) for row in part), len(part)) for name in SHIFTED}
-            for part_name, part in (("successful", good), ("failed", bad))},
-        "each rule alone: limit, successful and failed runs stopped": alone(good, bad),
+        "successful runs stopped, other limits": other_limits(good), "failed runs stopped, other limits": other_limits(bad),
     }
 
 
@@ -458,7 +449,6 @@ def with_labels(rows: list[dict[str, Any]]) -> dict[str, Any]:
         "missed runs with a loop, by the times their most repeated call was made":
             dict(sorted(Counter(str(row["most repeated"]) for row in loops if after_stop(row, "fuse") is None).items())),
         "reasons, runs with a loop": reasons(loops), "reasons, other runs": reasons(others),
-        "each rule alone: limit, runs without and with a loop stopped": alone(others, loops),
     }
 
 
@@ -470,7 +460,7 @@ def figures(rows: list[dict[str, Any]]) -> dict[str, Any]:
     out["the three sources with an outcome, together"] = {
         title: {way: share(*(sum(out[name][title][way].get(key, 0) for name in WITH_OUTCOME) for key in ("hits", "n")))
                 for way in out[WITH_OUTCOME[0]][title]}
-        for title in [f"{part} runs stopped{more}" for more in ("", ", limits shifted") for part in ("successful", "failed")]}
+        for title in [f"{part} runs stopped{more}" for more in ("", ", other limits") for part in ("successful", "failed")]}
     return out
 
 
@@ -482,7 +472,7 @@ def measure(directory: Path, jobs: int, cases_file: str | None) -> dict[str, Any
         with open(cases_file, "w", encoding="utf-8") as handle:
             for row in rows:
                 handle.write(json.dumps(row, ensure_ascii=False) + "\n")
-    return {name: figures([row for row in rows if name in ("all", row["half"])]) for name in ("all", "development", "published")}
+    return {name: figures([row for row in rows if row["half"] == name]) for name in ("development", "published")}
 
 
 # Data ---------------------------------------------------------------------------------------------------
@@ -526,10 +516,10 @@ def report(result: dict[str, Any], names: Iterable[str]) -> str:
             for title, value in found.items():
                 if isinstance(value, dict) and "percent" in value:
                     lines.append(f"  {title}: {shown(value)}")
-                elif isinstance(value, dict) and not title.startswith("each rule"):
+                elif isinstance(value, dict):
                     lines.append(f"  {title}")
                     lines += [f"    {key:<16} {shown(part) if isinstance(part, dict) and 'n' in part else part}" for key, part in value.items()]
-                elif not isinstance(value, dict):
+                else:
                     lines.append(f"  {title}: {value}")
     return "\n".join(lines)
 
@@ -557,13 +547,18 @@ def main() -> int:
     parser.add_argument("--cases", metavar="FILE", help="write what happened to every run to a JSON lines file")
     parser.add_argument("--jobs", type=int, default=os.cpu_count() or 1, help="processes at the same time")
     args = parser.parse_args()
+    if answers_until_a_loop is None and not args.check:
+        parser.error("results.json also holds the comparison with Pydantic AI: pip install -r validation/requirements.txt")
     found = measure(args.cache.resolve(), args.jobs, args.cases)
-    print(report(found, ["all"]))
+    print(report(found, ["published"]))
     result = {"sources": [{key: value for key, value in source.items() if key != "paths"} for source in SOURCES.values()],
               "figures": found}
     stored = HERE / "results.json"
     if args.check:
         wrong = differences(json.loads(stored.read_bytes()), result)
+        if answers_until_a_loop is None:
+            wrong = [line for line in wrong if "DetectLoops" not in line]
+            print("\nDetectLoops was not measured, because the packages of validation/requirements.txt are not installed.")
         print("\nThe figures are those in results.json." if not wrong else "\nNot the figures in results.json:\n" + "\n".join(wrong))
         return 1 if wrong else 0
     stored.write_text(written(result) + "\n", encoding="utf-8")

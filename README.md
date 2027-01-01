@@ -1,7 +1,7 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/result-dark.svg">
-    <img src="docs/result-light.svg" alt="A replay of a recorded run that loops: a stop at event 8 of 82 would save 97% of the cost" width="100%">
+    <img src="docs/result-light.svg" alt="A replay of a recorded run that loops: a stop at event 12 of 82 would save 95% of the cost" width="100%">
   </picture>
 </p>
 
@@ -26,17 +26,18 @@
   <a href="#-side-by-side">Side by side</a> ·
   <a href="#-measured-on-data-made-by-others">Measured</a> ·
   <a href="#-usage">Usage</a> ·
+  <a href="#-potential-and-real-savings">Savings</a> ·
   <a href="#-the-brillq-family">The brillQ family</a>
 </p>
 
 <table>
   <tr>
     <td width="50%" valign="top"><b>🔌 Trips before the money is gone</b><br>Limits for tokens, cost, time, steps and tool calls, checked before the next call is made.</td>
-    <td width="50%" valign="top"><b>🔁 Sees loops, not only totals</b><br>The same call again, a cycle of calls, results that never change, tools that keep failing.</td>
+    <td width="50%" valign="top"><b>🔁 Sees loops, not only totals</b><br>Calls that bring nothing new, in whatever order, and tools that keep failing. A call that still brings something may go on.</td>
   </tr>
   <tr>
     <td width="50%" valign="top"><b>👥 One budget for a whole team</b><br>Every sub-agent has its own limits, and all of them draw on one shared budget.</td>
-    <td width="50%" valign="top"><b>⏪ Replays yesterday</b><br>Run a recorded log or an OTLP trace through the fuse and see what it could have saved, also when agents worked in parallel.</td>
+    <td width="50%" valign="top"><b>⏪ Says what it is worth</b><br>Replay a recorded log or an OTLP trace and see what could have been saved. Or let it watch in production and measure what is spent after the trip.</td>
   </tr>
 </table>
 
@@ -62,6 +63,7 @@ The demo runs in about a second on built-in sample data, with no API key, no net
 
 ```bash
 brillq-fuse replay run.jsonl --max-cost 0.75 --prices prices.json --report run.html
+brillq-fuse savings reports.jsonl --report savings.html
 brillq-fuse demo --report demo.html
 ```
 
@@ -81,11 +83,12 @@ brillq-fuse demo --report demo.html
 | Stops a run that goes on forever | ✅ | ✅ | ✅ |
 | Limit for one run, not for the whole account | ✅ | — | ✅ |
 | Counts tokens and cost | — | ✅ | ✅ |
-| Notices repeated calls, cycles and no progress | — | — | ✅ |
+| Notices calls that bring nothing new | — | — | ✅ |
 | Notices tools that fail again and again | — | — | ✅ |
 | Shared budget for sub-agents | — | — | ✅ |
 | Tells the model what is left | — | — | ✅ |
 | Shows what a limit could have saved on past runs | — | — | ✅ |
+| Measures in production what is spent after the trip | — | — | ✅ |
 
 ## 📏 Measured on data made by others
 
@@ -94,23 +97,24 @@ brillq-fuse demo --report demo.html
     <source media="(max-width: 700px) and (prefers-color-scheme: dark)" srcset="docs/measured-phone-dark.svg">
     <source media="(max-width: 700px)" srcset="docs/measured-phone-light.svg">
     <source media="(prefers-color-scheme: dark)" srcset="docs/measured-dark.svg">
-    <img src="docs/measured-light.svg" alt="24 of 100 tokens of failed runs come after its stop. A replay of recorded runs: a potential saving. Tokens of failed runs after the stop (1,920 runs of customer service agents): brillQ Fuse, default limits 24.1%, three equal calls in a row 8.0%. Failed runs stopped (3,670 runs from three collections): brillQ Fuse, default limits 6.4%, three equal calls in a row 3.5%. Successful runs stopped by mistake (4,881 runs from the same collections): brillQ Fuse, default limits 1.9%, three equal calls in a row 1.5%. Missed: runs that fail without going in circles, and repeats that are not exact." width="100%">
+    <img src="docs/measured-light.svg" alt="26 of 100 tokens of failed runs come after its stop. A replay of recorded runs: a potential saving. Tokens of failed runs after the stop (1,040 runs of customer service agents, more is better): brillQ Fuse, default limits 25.8%, DetectLoops of Pydantic AI 31.5%, three equal calls in a row 8.5%. Failed runs stopped (1,885 runs from three collections, more is better): brillQ Fuse, default limits 6.5%, DetectLoops of Pydantic AI 10.5%, three equal calls in a row 3.7%. Successful runs stopped by mistake (2,577 runs from the same collections, fewer is better): brillQ Fuse, default limits 1.4%, DetectLoops of Pydantic AI 4.1%, three equal calls in a row 1.6%. Missed: runs that fail without going in circles, and the same question in other words." width="100%">
   </picture>
 </p>
 
-[tau-bench](https://github.com/sierra-research/tau-bench), [tau2-bench](https://github.com/sierra-research/tau2-bench) and [AgentDojo](https://github.com/ethz-spylab/agentdojo) hold 8,551 recorded runs of real models that use tools, and say for every run whether it did its task. brillQ Fuse replayed them with its default limits.
+[tau-bench](https://github.com/sierra-research/tau-bench), [tau2-bench](https://github.com/sierra-research/tau2-bench) and [AgentDojo](https://github.com/ethz-spylab/agentdojo) hold 8,551 recorded runs of real models that use tools, and say for every run whether it did its task. brillQ Fuse replayed them with its default limits. The limits were chosen on one half of the tasks. The figures are from the other half, 4,462 runs.
 
-- **Runs that go in circles are few, and expensive.** Of the failed runs 6.4% are stopped. In tau2-bench, where the tokens were recorded, 24.1% of all tokens of failed runs come after the stop; with a rule that waits for three equal calls in a row it is 8.0%. This is a potential saving: the runs were recorded without a fuse, and what a program does after a stop, such as another attempt, has a cost of its own.
-- **A repeat is not always a mistake.** Of the successful runs 1.9% are stopped too: the agent had repeated itself and would still have found its way. An agent that talks with people looks up the same record again and needs higher limits.
+- **Runs that go in circles are few, and expensive.** Of the failed runs 6.5% are stopped. In tau2-bench, where the tokens were recorded, 25.8% of all tokens of failed runs come after the stop; with a rule that waits for three equal calls in a row it is 8.5%. This is a potential saving: the runs were recorded without a fuse, and what a program does after a stop, such as another attempt, has a cost of its own.
+- **A repeat is not always a mistake.** Of the successful runs 1.4% are stopped too: the agent had repeated itself and would still have found its way. An agent that talks with people looks up the same record again and needs a [higher limit](#what-counts-as-progress).
+- **[DetectLoops](https://pypi.org/project/pydantic-ai-harness/) of Pydantic AI is stricter.** With its default limits, and set to stop the run, it ends 10.5% of the failed runs and 4.1% of the successful ones. Fuse does about the same with `max_no_progress=2`.
 - **What it misses** is every failed run that never repeats itself, and that is most of them. A fuse limits waste, it does not find wrong answers. More in [validation/README.md](validation/README.md).
 
 brillQ ran the measurement; the data and the labels are the work of others. [GitHub repeats it](https://github.com/brillQ-today/brillq-fuse/actions/workflows/validation.yml) after every change of the code, and so can you: `python validation/run.py --check`. If you try the library on data of your own, [tell us what came out](https://github.com/brillQ-today/brillq-fuse/issues/new?template=2-measurement.yml), good or bad.
 
 ## 💡 In plain words
 
-Agents fail expensively. A model asks for the same search again and again, two tools call each other in a circle, a job keeps answering "pending", a flaky API fails twenty times in a row, or the conversation grows until every call costs more than the last. Most frameworks only count steps, so a run like that can burn a large budget before anyone notices.
+Agents fail expensively. A model asks for the same search again and again, two tools call each other in a circle, a job keeps answering "pending", a flaky API fails twenty times in a row, or the conversation grows until every call costs more than the last. A limit on steps alone lets a run like that burn a large budget before anyone notices.
 
-brillQ Fuse is a circuit breaker for agent runs. It watches every model call and tool call and stops the run as soon as a rule is broken: a budget for tokens, cost, time or steps, the same call repeated with the same arguments, a cycle, a call that keeps returning the same result, or a streak of errors. Checks run before the expensive call where possible, so the wasted call is never made, and sub-agents can share one budget.
+brillQ Fuse is a circuit breaker for agent runs. It watches every model call and tool call and stops the run as soon as a rule is broken: a budget for tokens, cost, time or steps, several calls in a row that bring nothing new, or a streak of errors. Checks run before the expensive call where possible, so the wasted call is never made, and sub-agents can share one budget.
 
 Use it in every agent that runs unattended. A recorded run can be replayed to see where the fuse would have stopped it and how much that could have saved.
 
@@ -126,12 +130,28 @@ The rules:
 | steps | the next model call would exceed the number of allowed calls |
 | tool calls | the next tool call would exceed the total or the limit for that tool |
 | context size | one call sends more input tokens than allowed |
-| identical calls | the same tool would run again with the same arguments too many times |
-| cycles | a sequence such as `open -> close -> open -> close` repeats |
-| no progress | the same call returns the same result several times in a row, with no other call in between |
-| error streak | tools fail several times in a row |
+| no progress | several calls in a row bring nothing that the run has not seen (`max_no_progress`, 4) |
+| error streak | several calls in a row fail (`max_error_streak`, 5) |
 
-Budget and loop checks run **before** a call where possible, so the expensive call is not made. A child fuse gives each sub-agent its own limits while all of them count toward one shared budget.
+Budgets are checked **before** a call where possible, so the expensive call is not made. The two loop rules are on by default and decide when a call ends, because its result counts. A child fuse gives each sub-agent its own limits while all of them count toward one shared budget.
+
+### What counts as progress
+
+A call makes progress when it brings something that the run has not seen: a call that was not made before, or another result of the same call. The run is stuck when `max_no_progress` calls in a row bring nothing of that kind and one of them has come for the third time. A second look at anything is allowed.
+
+| With the default limits | |
+|---|---|
+| one call with the same result, `A A A …` | stops at the 5th call |
+| calls that take turns, `A B A B …` or `A B C A B C …`, also of several agents that share a fuse | stops in the third round |
+| nothing but a number, a time or a random id in the arguments changes, and the result stays the same | stops at the 21st call |
+| polling a job that moves on, reading a file after an edit, tests after each change, `next_page()` | goes on, within the budgets |
+
+- **Writing tools.** "ok" says only that the call was made. The same write with the same arguments and the same "ok" is no progress, a write with other arguments is.
+- **Retries.** A call that fails is no repeat, it counts toward `max_error_streak`. The fuse trips at the fifth failure in a row, so there is room for four retries, and every success starts the count again.
+- **Waiting.** Fuse does not guess from names which tool waits. Name it, and only time and the budgets on calls hold it: `Limits(may_repeat=("get_job_status",), max_seconds=900)`. The same goes for a tool whose repeats are meant, such as one that presses a key.
+- **Talking with people.** An agent that looks up the same record after every message needs a higher limit, such as `max_no_progress=8`, or a child fuse for each message.
+
+`None` switches a rule off. The [tests](tests/runs.py) hold 22 legitimate runs of 55 calls that all pass, two of them with a waiting tool that is named, and 63 loops with the call at which each one stops. They are our own work.
 
 ## 📦 Install
 
@@ -164,7 +184,7 @@ try:
         fuse.record_llm(response)               # usage is read from the response
         ...                                     # run the tools the model asked for
 except FuseTripped as stop:
-    print(stop.trip.reason, stop.trip.message)  # for example "cycle", "cost"
+    print(stop.trip.reason, stop.trip.message)  # for example "no_progress", "cost"
 ```
 
 Usage is read from OpenAI (Chat Completions and Responses), Anthropic, Gemini and Amazon Bedrock responses, as SDK objects or plain dicts, and normalized so that input tokens include cached tokens and output tokens include reasoning tokens. Prices are never built in, because they change: put the numbers from your provider's price list in the table, with glob patterns for model families. `max_cost` needs that table. A model without a price, or a response without usage, cannot count toward a budget: the fuse warns about it once and lists it in the report.
@@ -172,12 +192,14 @@ Usage is read from OpenAI (Chat Completions and Responses), Anthropic, Gemini an
 ### Tools in any framework
 
 ```python
-fuse.before_tool("send_email", {"to": "a@example.com"})   # may raise FuseTripped
+call = fuse.before_tool("send_email", {"to": "a@example.com"})   # may raise FuseTripped
 result = send_email(...)
-fuse.after_tool("send_email", {"to": "a@example.com"}, result)   # or error=exception
+fuse.after_tool(call, result=result)                              # or error=exception
 ```
 
-Call these two from the tool hooks of your agent framework, or decorate tool functions, plain or async, with `@fuse.tool` (and the function that calls the model with `@fuse.watch`). A fuse can be used from several threads and asyncio tasks: a call that has started counts toward the limits on calls until `after_tool` closes it, so calls made at the same time cannot pass a limit together.
+Call these two from the tool hooks of your agent framework, or decorate tool functions, plain, async or generators, with `@fuse.tool` (and the function that calls the model with `@fuse.watch`). A fuse can be used from several threads and asyncio tasks: a call that has started counts toward the limits on calls until it ends, so calls made at the same time cannot pass a limit together. The decorators close a call however it ends, with a result, an error or a cancelled task. If you use the hooks, give every end to `after_tool`, also an error.
+
+`call` is a `Ticket`. It stands for the arguments as they were at the beginning, whatever the tool does to them. If your framework has no place to keep it, give the name and the arguments again: `fuse.after_tool("send_email", args, result)`. `signature(name, args)` is what two equal calls have in common.
 
 ### Shared budget for a team of agents
 
@@ -187,6 +209,8 @@ researcher = team.child("researcher", Limits(max_steps=30))
 writer = team.child("writer", Limits(max_total_tokens=150_000))
 ```
 
+Each fuse looks for loops in the calls that are made on it. What a sub-agent finds is progress for the team too; what it repeats is a matter for its own fuse.
+
 ### Tell the model its budget
 
 ```python
@@ -194,9 +218,9 @@ system_prompt += "\n" + fuse.budget_note()
 # Remaining budget for this task: 151,250 tokens, 1.12 in cost, 24 model calls. Plan to finish within it.
 ```
 
-### Report instead of raising
+### Watch without stopping
 
-`Fuse(..., raise_on_trip=False, on_trip=callback)` records the trip and lets your code decide. `on_warn` is called once per budget when 80% (`warn_at`) is used. `fuse.report()` returns usage per model and per tool, cost, elapsed time and the trip.
+`Fuse(..., raise_on_trip=False, on_trip=callback)` records the trip and lets the run go on. `on_warn` is called once per budget when 80% (`warn_at`) is used. `fuse.report()` returns usage per model and per tool, cost, elapsed time and the trip. `after_trip` is what calls have spent that began after it, and `refused_calls` how many calls a fuse that stops has turned away.
 
 ## ⏪ Replay a past run
 
@@ -208,23 +232,49 @@ brillq-fuse replay trace.json --max-error-streak 3 --json   # OTLP JSON trace
 ```
 
 ```text
-A replay of 13 events. The fuse would stop the run at event 6: search returned the same result 3 times in a row.
-Spent with the fuse: 3 model calls, 3 tool calls, 3,300 tokens, cost 0.0042.
-Potential saving: 4 model calls, 3 tool calls, 4,400 tokens, cost 0.0056.
+A replay of 18 events. The fuse would stop the run at event 10: 4 calls in a row brought nothing new: search.
+Spent with the fuse: 5 model calls, 5 tool calls, 5,500 tokens, cost 0.0070.
+Potential saving: 4 model calls, 4 tool calls, 4,400 tokens, cost 0.0056.
 ```
 
-Input is either JSON Lines (`{"type": "llm", "model": ..., "usage": {...}}` and `{"type": "tool", "name": ..., "args": ..., "result": ..., "error": ...}`) or an OpenTelemetry trace exported as OTLP JSON with the GenAI semantic conventions.
+Input is either JSON Lines (`{"type": "llm", "model": ..., "usage": {...}}` and `{"type": "tool", "name": ..., "args": ..., "result": ..., "error": ...}`) or an OpenTelemetry trace exported as OTLP JSON with the GenAI semantic conventions. Calls without a result in the recording are compared by their arguments alone. `--may-repeat TOOL` names a tool that waits.
 
 **Calls that overlap.** Agents may work in parallel: every call begins and ends in the replay when it did in the run. A call counts when it ends. When the fuse trips, no further call begins. What is under way still ends and counts as spent, because it has been sent and is paid for. Traces hold the times; in JSON Lines give them as `"start"` and `"time"` (the end), in seconds since the start of the run.
 
-**Potential and real savings.** They are two different things, and the tool never mixes them:
+## 💰 Potential and real savings
+
+A saving is either potential or measured, and the tool never adds the two together:
 
 | | What it shows |
 |---|---|
 | A replay | a **potential** saving: what the limits would have spared in this recorded run if the program had ended it at the stop |
-| A fuse in production | what **was spent** until the stop, in `fuse.report()`. It names no saving, because nobody can know what the calls that it stopped would have cost |
+| A fuse that only watches, `raise_on_trip=False` | what was **really spent after the trip**, measured while the run went on: `after_trip` in `fuse.report()` |
+| A fuse that stops the run | what was spent until the stop, and how many calls were refused. It names no saving, because nobody can know what the rest would have cost |
 
-To measure what the limits save in production, give your agent the same tasks with and without them and compare the cost.
+Keep the report of every run, and add them up:
+
+```python
+with open("reports.jsonl", "a") as file:
+    file.write(json.dumps(fuse.report()) + "\n")
+```
+
+```bash
+brillq-fuse savings reports.jsonl --report savings.html
+```
+
+With ten made-up runs it prints:
+
+```text
+10 runs. Costs are in the currency of your price list.
+Watched (the fuse takes notes, the run goes on): 2 of 6 runs tripped (no_progress 2).
+  Spent after the trip, measured: 42 model calls, 42 tool calls, 640,500 tokens, cost 2.0475.
+  Spent in all watched runs: 98 model calls, 98 tool calls, 1,036,900 tokens, cost 3.4047.
+Guarded (the fuse stops the run): 1 of 4 runs tripped (no_progress 1).
+  Spent in the runs that tripped: 5 model calls, 5 tool calls, 24,250 tokens, cost 0.0877.
+  Calls refused: 1. What they would have cost is not known.
+```
+
+`sum_reports(reports)` gives the same figures in Python. What a stop saves also depends on what your program does next, because another attempt has a cost of its own. To measure that too, give your agent the same tasks with and without the limits and compare the cost.
 
 ## 🤖 Agent Skill
 
@@ -233,9 +283,13 @@ To measure what the limits save in production, give your agent the same tasks wi
 ## ⚠️ Limitations
 
 - Time is checked when an event is recorded; there is no background timer that interrupts a call in progress.
-- Loop rules compare tool arguments exactly (after JSON normalization). Arguments that differ only by a timestamp or a random id do not count as identical.
+- Arguments and results are compared exactly. A result that holds a time stamp or a request id always looks unseen, so leave such fields out of what you give to `after_tool`. The same question in other words is another call.
+- With `@fuse.tool` every argument counts. If one differs each time, such as a context object with the id of the call, use the two hooks with the arguments of the model, or decorate an inner function.
+- The loop rules decide when a call ends, so the call that trips the fuse has run.
+- More than 20 calls in a row that differ only in numbers look like a loop if all of them bring the same result, other than an "ok". Name a tool that does such work in `may_repeat`.
+- If several agents share one fuse, the progress of one hides the loop of another: give each its own child fuse. A sub-agent that gets a fresh child fuse every time begins without a memory: guard the delegation itself as a tool, and the team's fuse sees the repeats.
+- Objects are compared by what they hold, up to 10,000 parts. What cannot be read, such as a lock or an open file, never looks repeated.
 - Token, cost and time budgets are checked before a call and again when it is recorded. One call, or several calls running at the same time, can go past them; the next call is stopped.
-- Loop rules look at one fuse: a cycle between two sub-agents with a child fuse each is not detected.
 - Token counts come from the provider's response. Streaming responses must be recorded once, with the final usage.
 - A recording that does not say when calls began is replayed as if each had waited for the one before it. If some of them ran in parallel, the saving can come out too high.
 
@@ -250,7 +304,7 @@ Ten small tools for people who build with AI agents. Each works on its own, has 
 | [brillQ Schema](https://github.com/brillQ-today/brillq-schema) | one JSON Schema for every model provider |
 | [brillQ Digest](https://github.com/brillQ-today/brillq-digest) | tables and time series in a few hundred tokens |
 | [brillQ Patch](https://github.com/brillQ-today/brillq-patch) | applies the patches models actually write |
-| [brillQ Flow](https://github.com/brillQ-today/brillq-flow) | stops prompt injection at the tool call |
+| [brillQ Flow](https://github.com/brillQ-today/brillq-flow) | holds back tool calls that prompt injection may have caused |
 | [brillQ Ledger](https://github.com/brillQ-today/brillq-ledger) | approvals, exactly-once actions and budgets |
 | **brillQ Fuse** | a circuit breaker for runs that loop or overspend |
 | [brillQ Signal](https://github.com/brillQ-today/brillq-signal) | checks agent traces against the OpenTelemetry conventions |

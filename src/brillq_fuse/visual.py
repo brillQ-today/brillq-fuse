@@ -1,9 +1,10 @@
-"""The picture and the report of a replayed run: what it spent, where a fuse would stop it, what that could save."""
+"""The pictures and the reports: a replayed run with the place where a fuse would stop it, and the savings of many runs."""
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Callable, Mapping, Sequence
 from itertools import accumulate
+from typing import Any
 
 from ._stage import Stage, cell, grid, page, section
 from .fuse import Prices
@@ -12,8 +13,12 @@ from .replay import Event, ReplayResult, moments
 MEANING = ("This is a replay. The recorded run went on to its end, and all of it was spent. The saving is a potential one: what "
            "these limits would have spared if the program had ended the run at the stop. Calls that had begun by then count as "
            "spent. In production the saving also depends on what the program does after the stop, because another attempt has a "
-           "cost of its own. A fuse in a live run therefore reports only what was spent: nobody can know what the calls that it "
-           "stopped would have cost.")
+           "cost of its own. To measure it, let a fuse watch real runs without stopping them: its report says what they spent "
+           "after the trip.")
+TWO_KINDS = ("These are two kinds of runs, and their figures are never added together. In a watched run the fuse trips, takes a note and "
+             "lets the run go on, so what comes after the trip was really spent. A fuse that stops would have refused these calls; "
+             "what the program had done instead has a cost of its own. In a guarded run the fuse stops the run and refuses every "
+             "further call. What these calls would have cost is not known, so no figure is given for them.")
 
 
 def _money(value: float) -> str:
@@ -209,3 +214,100 @@ def report(result: ReplayResult, events: Sequence[Event], prices: Prices | None 
     table = grid(["#", "Event", "Name", "Result", *(["Time"] if timed else []), "Tokens so far", "With the fuse"], rows)
     meaning = [section("What the saving says", f"<p>{cell(MEANING)}</p>")] if result.stopped_at is not None else []
     return page(draw(result, events, prices), facts, [*meaning, section("Event by event", table + note)], "brillq-fuse")
+
+
+def _runs(reports: Sequence[Mapping[str, Any]], guarded: bool) -> list[tuple[str, Mapping[str, Any]]]:
+    """The reports of whole runs of one kind with their names."""
+    return [(report["name"] if report["name"] != "run" else f"run {number}", report) for number, report in enumerate(reports, 1)
+            if report["parent"] is None and report["raise_on_trip"] is guarded]
+
+
+def _amounts(sums: Mapping[str, Any]) -> tuple[str, str, Callable[[float], str]]:
+    """What to show: the cost, or the tokens if nothing has a price. The key, the word for it and how to write it."""
+    priced = sums["watched"]["spent"]["cost"] + sums["guarded"]["spent"]["cost"] > 0
+    return ("cost", "", _money) if priced else ("total_tokens", " tokens", _count)
+
+
+def _whole(report: Mapping[str, Any], key: str) -> float:
+    return float(report["cost"] if key == "cost" else report["usage"]["total_tokens"])
+
+
+def draw_savings(sums: Mapping[str, Any], reports: Sequence[Mapping[str, Any]]) -> Stage:
+    """Draw the runs that tripped in two panels: watched ones with what they really spent after the trip, and guarded
+    ones with the calls that were refused."""
+    key, word, unit = _amounts(sums)
+    watched, guarded = sums["watched"], sums["guarded"]
+    after = watched["spent_after_trip"][key]
+    if watched["tripped"]:
+        marked = f"{'used' if word else 'cost'} {unit(after)}{word}"
+        verdict = f"{watched['tripped']} of {watched['runs']} watched runs tripped and {marked} after that."
+    elif guarded["tripped"]:
+        marked = f"stopped {guarded['tripped']} of {guarded['runs']}"
+        verdict = f"The fuse {marked} guarded runs."
+    else:
+        marked = "no trip"
+        verdict = f"There was {marked} in {watched['runs'] + guarded['runs']} runs."
+    stage = Stage(1200, 640, f"brillQ Fuse: {verdict}", "Reports of many runs in two kinds that are not added together: watched runs "
+                  "with what they spent after the trip, and guarded runs with the calls that the fuse refused.")
+    top = stage.heading("Fuse", verdict, marked, "Measured in the runs, not estimated."
+                        + (" Costs in the currency of the price list." if key == "cost" else "")
+                        + (" Calls without price or usage are left out." if sums["unpriced_models"] or sums["unmetered_calls"] else ""))
+    shown = [sorted((pair for pair in _runs(reports, kind) if pair[1]["tripped"] or pair[1]["tripped_children"]),
+                    key=lambda pair: (-pair[1]["after_trip"][key], -_whole(pair[1], key)))[:6] for kind in (False, True)]
+    most = max((_whole(report, key) for runs in shown for _, report in runs), default=0) or 1.0
+    floor = top + 124 + 42 * max(1, *map(len, shown))
+    stage.height = round(floor + 104)
+    stage.line((600, top + 24), (600, floor + 74), "faint", 2, 0.3, dashed="6 8")
+    for left, name, what, group, runs in ((60.0, "Watched", "the fuse takes notes, the run goes on", watched, shown[0]),
+                                          (640.0, "Guarded", "the fuse stops the run", guarded, shown[1])):
+        stage.text(left, top + 48, f"{name}: {group['tripped']} of {group['runs']} runs tripped" if group["runs"] else f"{name}: no runs", 21, at=0.4)
+        stage.text(left, top + 74, what, 15, colour="soft", at=0.4)
+        for number, (label, report) in enumerate(runs):
+            at, y, spent, late = 0.6 + 0.15 * number, top + 104 + 42 * number, _whole(report, key), report["after_trip"][key]
+            until, end = left + 130 + 270 * (spent - late) / most, left + 130 + 270 * spent / most
+            stage.text(left, y + 16, label, 15, colour="soft", limit=118, at=at)
+            stage.box(left + 130, y, max(2.0, until - left - 130), 20, "ink", "gold", 1.6, at)
+            if group is watched:
+                stage.box(until, y, max(2.0, end - until), 20, "red", "redwash", 1.6, at + 0.5)
+                stage.text(end + 12, y + 16, f"{unit(late)} after", 15, "mono", "red", at=at + 0.6)
+            else:
+                stage.cross(until + 16, y + 10, 15, "red", at + 0.4)
+                stage.text(until + 32, y + 16, f"{report['refused_calls']:,} refused", 15, "mono", at=at + 0.5)
+        if group["tripped"] > len(runs):
+            stage.text(left + 130, floor + 2, f"and {group['tripped'] - len(runs)} more", 15, colour="soft", at=1.6)
+        if not group["runs"]:
+            continue
+        if not group["tripped"]:
+            stage.tick(left + 6, top + 120, 26, "gold", 0.8)
+            stage.note(left + 42, top + 124, "nothing to report", 27, at=1.0)
+        elif group is watched:
+            stage.note(left, floor + 56, [f"{unit(after)}{word} after the trip, really spent"], 30, "red", 2.0, -2)
+        else:
+            stage.note(left, floor + 42, [f"{_calls(group['refused_calls'])} refused:", "what the rest would have cost, nobody knows"], 30, at=2.2, turn=-2)
+    return stage
+
+
+def report_savings(sums: Mapping[str, Any], reports: Sequence[Mapping[str, Any]]) -> str:
+    """The HTML report: the picture, the figures of both kinds and every run."""
+    key, word, unit = _amounts(sums)
+    watched, guarded = sums["watched"], sums["guarded"]
+    facts = [("Watched runs that tripped", f"{watched['tripped']:,} of {watched['runs']:,}"),
+             ("Spent after the trip", f"{unit(watched['spent_after_trip'][key])} of {unit(watched['spent'][key])}{word}"),
+             ("Guarded runs that tripped", f"{guarded['tripped']:,} of {guarded['runs']:,}"),
+             ("Spent in those", f"{unit(guarded['spent_in_tripped_runs'][key])} of {unit(guarded['spent'][key])}{word}"),
+             ("Calls refused", f"{guarded['refused_calls']:,}")]
+    if sums["unpriced_models"]:
+        facts.append(("No price for", ", ".join(sums["unpriced_models"])))
+    if sums["unmetered_calls"]:
+        facts.append(("Model calls without usage", f"{sums['unmetered_calls']:,}"))
+    rows = []
+    for kind, runs in (("watched", _runs(reports, False)), ("guarded", _runs(reports, True))):
+        for name, report in runs:
+            why = report["trip"]["message"] if report["trip"] else ", ".join(report["tripped_children"])
+            rows.append([cell(name), cell(kind), cell(why, "bad") if why else cell("no trip", "good"), cell(f"{report['steps']:,}"),
+                         cell(f"{report['tool_calls']:,}"), cell(f"{unit(_whole(report, key))}{word}"),
+                         cell(f"{unit(report['after_trip'][key])}{word}" if kind == "watched" else "–"),
+                         cell(f"{report['refused_calls']:,}" if kind == "guarded" else "–")])
+    table = grid(["Run", "Kind", "Trip", "Model calls", "Tool calls", "Spent", "After the trip", "Refused calls"], rows)
+    return page(draw_savings(sums, reports), facts, [section("What the figures say", f"<p>{cell(TWO_KINDS)}</p>"), section("Run by run", table)],
+                "brillq-fuse")

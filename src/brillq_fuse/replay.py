@@ -8,8 +8,8 @@ Two input formats are read:
   Optional are ``"start"`` and ``"time"``, when the call began and when it ended,
   in seconds since the start of the run. A recording without ``"start"`` is
   replayed as if every call had waited for the one before it, so give it when
-  calls ran at the same time. A tool event without ``"args"`` or ``"result"``
-  takes no part in the rules that compare them.
+  calls ran at the same time. A tool event without ``"args"`` is never a repeat
+  of another one. Events without ``"result"`` are compared by their arguments.
 * OpenTelemetry traces as OTLP JSON, using the GenAI semantic conventions
   (``gen_ai.operation.name``, ``gen_ai.usage.input_tokens``, ``gen_ai.tool.name``,
   ``gen_ai.tool.call.arguments``), as one document or one document per line.
@@ -23,7 +23,7 @@ from collections.abc import Iterable, Iterator, Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
-from .fuse import Fuse, FuseTripped, Limits, Prices
+from .fuse import Fuse, FuseTripped, Limits, Prices, Ticket
 from .usage import Usage, _int, read_model, read_usage
 
 INFERENCE = {"chat", "text_completion", "generate_content", "responses", "completion"}
@@ -31,7 +31,7 @@ INFERENCE = {"chat", "text_completion", "generate_content", "responses", "comple
 
 @dataclass
 class Event:
-    type: str
+    type: str  # "llm" for a call of a model, "tool" for a call of a tool
     time: float | None = None  # when the call ended, in seconds since the start of the run
     model: str | None = None
     usage: Usage | None = None
@@ -41,6 +41,10 @@ class Event:
     error: str | None = None
     start: float | None = None  # when the call began
     has_result: bool = True  # False if the recording does not say what the tool returned
+
+    def __post_init__(self) -> None:
+        if self.type not in ("llm", "tool"):
+            raise ValueError(f'the type of an event is "llm" or "tool", not {self.type!r}')
 
 
 def _value(attr: dict[str, Any]) -> Any:
@@ -163,13 +167,6 @@ class ReplayResult:
     avoided: list[int] = field(default_factory=list)  # events that would have begun later
 
 
-class _Call:
-    """Stands for the task that waits for one recorded model call: until the call ends, it counts toward the limits."""
-
-    def done(self) -> bool:
-        return False
-
-
 def moments(events: Sequence[Event]) -> list[tuple[float, int, bool]]:
     """Every beginning and every end in the order in which they happened: seconds, index of the event, whether it ended.
 
@@ -196,7 +193,7 @@ def replay(events: Sequence[Event], limits: Limits, prices: Prices | None = None
     now = [0.0]
     fuse = Fuse(limits, prices, clock=lambda: now[0])
     order = moments(events)
-    running: dict[int, _Call] = {}
+    running: dict[int, Ticket] = {}
     stop: tuple[int, float] | None = None
     under_way: list[int] = []
     avoided: list[int] = []
@@ -209,11 +206,9 @@ def replay(events: Sequence[Event], limits: Limits, prices: Prices | None = None
         event, now[0] = events[index], seconds
         try:
             if ended:
-                _end(fuse, event, index, running.pop(index))
+                _end(fuse, event, running.pop(index))
             else:
-                call = _Call()
-                _begin(fuse, event, call)
-                running[index] = call
+                running[index] = fuse._begin() if event.type == "llm" else fuse.before_tool(event.name, event.args)
         except FuseTripped:
             if stop is None:
                 stop = index, seconds
@@ -230,19 +225,11 @@ def replay(events: Sequence[Event], limits: Limits, prices: Prices | None = None
                         under_way, sorted(avoided))
 
 
-def _begin(fuse: Fuse, event: Event, call: _Call) -> None:
+def _end(fuse: Fuse, event: Event, call: Ticket) -> None:
     if event.type == "llm":
-        fuse._llm_begins(call)
+        fuse._record(call, None, event.usage, event.model)
     else:
-        fuse.before_tool(event.name, event.args)
-
-
-def _end(fuse: Fuse, event: Event, index: int, call: _Call) -> None:
-    if event.type == "llm":
-        fuse._llm_ended(call)
-        fuse.record_llm(usage=event.usage, model=event.model)
-    else:
-        fuse.after_tool(event.name, event.args, event.result if event.has_result else {"_event": index}, event.error)
+        fuse.after_tool(call, result=event.result, error=event.error)
 
 
 def _total(events: Sequence[Event], prices: Prices | None) -> dict[str, Any]:

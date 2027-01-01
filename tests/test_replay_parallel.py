@@ -14,7 +14,7 @@ from brillq_fuse import Fuse, FuseTripped, Limits, Prices, Usage, visual
 from brillq_fuse.cli import main
 from brillq_fuse.replay import Event, load_events, moments, replay
 
-RULES_OFF = {"max_identical_calls": None, "max_no_progress": None, "max_cycle_repeats": None, "max_error_streak": None}
+RULES_OFF = {"max_no_progress": None, "max_error_streak": None}
 PRICES = Prices({"m": (1_000_000.0, 1_000_000.0)})  # one token costs one
 LIMITS = {"tokens": Limits(max_total_tokens=100, **RULES_OFF), "cost": Limits(max_cost=100.0, **RULES_OFF),
           "time": Limits(max_seconds=4.0, **RULES_OFF)}
@@ -65,8 +65,6 @@ def test_calls_under_way_count_toward_the_limits_on_calls():
     tools = [Event("tool", 9.0, name="a", args={"n": n}, result=n, start=float(n)) for n in range(4)]
     result = replay(tools, Limits(max_calls_per_tool={"a": 3}, **RULES_OFF))
     assert (result.trip["reason"], result.used["tool_calls"], result.saved["tool_calls"]) == ("calls_per_tool", 3, 1)
-    result = replay([Event("tool", 9.0, name="a", args={}, result=n, start=float(n)) for n in range(4)], Limits(max_identical_calls=3))
-    assert (result.trip["reason"], result.stopped_after) == ("identical_calls", 3.0)
 
 
 def test_an_agent_called_as_a_tool():
@@ -127,6 +125,11 @@ def by_hand(events, limits):
             if limit is not None and (value > limit or (begins and value >= limit)):
                 return moment, [n for n, e in enumerate(events) if e.start >= moment]
     return None, []
+
+
+def test_an_event_of_another_type_is_refused():
+    with pytest.raises(ValueError, match='"llm" or "tool", not \'model\''):
+        Event("model", 3.0, usage=Usage(100, 10))
 
 
 def test_random_parallel_runs_agree_with_a_count_by_hand():

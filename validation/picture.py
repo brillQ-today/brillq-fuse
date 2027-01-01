@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import math
+from collections.abc import Callable
 from pathlib import Path
 from typing import NamedTuple
 
@@ -43,18 +44,23 @@ def share(hits: int, cases: int) -> tuple[float, float, float]:
 
 
 NAME = "Fuse"
-FIGURES = RESULTS["figures"]["all"]
+WAYS = {"fuse": "brillQ Fuse, default limits", "DetectLoops": "DetectLoops of Pydantic AI", "three in a row": "three equal calls in a row"}
+FIGURES = RESULTS["figures"]["published"]
 OUTCOMES = FIGURES["the three sources with an outcome, together"]
 
 
-def saved(rule: str) -> tuple[float, float, float]:
-    found = FIGURES["tau2-bench"][f"work of all failed runs after the stop, {rule}"]["total_tokens"]
+def saved(way: str) -> tuple[float, float, float]:
+    found = FIGURES["tau2-bench"][f"work of all failed runs after the stop, {way}"]["total_tokens"]
     return found["percent"], *found["interval"]
 
 
-def stopped(kind: str, rule: str) -> tuple[float, float, float]:
-    found = OUTCOMES[f"{kind} runs stopped"][rule]
+def stopped(kind: str, way: str) -> tuple[float, float, float]:
+    found = OUTCOMES[f"{kind} runs stopped"][way]
     return share(found["hits"], found["n"])
+
+
+def bars(figure: Callable[[str], tuple[float, float, float]]) -> list[Bar]:
+    return [Bar(label, *figure(way), own=way == "fuse") for way, label in WAYS.items()]
 
 
 def cases(source: str, kind: str) -> int:
@@ -62,18 +68,11 @@ def cases(source: str, kind: str) -> int:
 
 
 GROUPS = [
-    Group("Tokens of failed runs after the stop", f"{cases('tau2-bench', 'failed'):,} runs of customer service agents", [
-        Bar("brillQ Fuse, default limits", *saved("fuse")),
-        Bar("three equal calls in a row", *saved("three in a row"), own=False),
-    ]),
-    Group("Failed runs stopped", f"{OUTCOMES['failed runs stopped']['fuse']['n']:,} runs from three collections", [
-        Bar("brillQ Fuse, default limits", *stopped("failed", "fuse")),
-        Bar("three equal calls in a row", *stopped("failed", "three in a row"), own=False),
-    ]),
-    Group("Successful runs stopped by mistake", f"{OUTCOMES['successful runs stopped']['fuse']['n']:,} runs from the same collections", [
-        Bar("brillQ Fuse, default limits", *stopped("successful", "fuse")),
-        Bar("three equal calls in a row", *stopped("successful", "three in a row"), own=False),
-    ]),
+    Group("Tokens of failed runs after the stop", f"{cases('tau2-bench', 'failed'):,} runs of customer service agents, more is better", bars(saved)),
+    Group("Failed runs stopped", f"{OUTCOMES['failed runs stopped']['fuse']['n']:,} runs from three collections, more is better",
+          bars(lambda way: stopped("failed", way))),
+    Group("Successful runs stopped by mistake", f"{OUTCOMES['successful runs stopped']['fuse']['n']:,} runs from the same collections, fewer is better",
+          bars(lambda way: stopped("successful", way))),
 ]
 MARKED = f"{GROUPS[0].bars[0].percent:.0f} of 100 tokens"
 VERDICT = f"{MARKED} of failed runs come after its stop."
@@ -81,8 +80,9 @@ REPLAYED = "replay of recorded runs: a potential saving"
 STOPPED = FIGURES["tau2-bench"]["failed runs stopped"]["fuse"]["percent"]
 WHOSE = f"In the runs of tau2-bench the fuse stops {STOPPED:.0f} of 100 failed ones, and those are the expensive ones."
 WEAK = "Missed:"
-MISSED = "runs that fail without going in circles, and repeats that are not exact."
-SOURCE = "Data and outcomes: tau-bench, tau2-bench, AgentDojo. Measured by brillQ."
+MISSED = "runs that fail without going in circles, and the same question in other words."
+SOURCE = ("Data and outcomes: tau-bench, tau2-bench, AgentDojo. Measured by brillQ. DetectLoops with its default limits, set to stop the run; "
+          "by default it only tells the model.")
 
 
 def _bar(stage: Stage, bar: Bar, left: float, full: float, y: float, at: float) -> None:

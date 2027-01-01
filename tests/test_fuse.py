@@ -2,7 +2,7 @@ import json
 
 import pytest
 
-from brillq_fuse import Fuse, FuseTripped, Limits, Price, Prices, Usage, find_cycle, read_usage
+from brillq_fuse import Fuse, FuseTripped, Limits, Price, Prices, Usage, read_usage
 from brillq_fuse.cli import main
 
 
@@ -110,44 +110,33 @@ def test_time_budget_with_clock():
     assert caught.value.trip.reason == "seconds"
 
 
-def test_identical_calls_trip_before_running():
-    fuse = Fuse(Limits(max_identical_calls=2))
+def test_calls_that_bring_nothing_new_trip():
+    fuse = Fuse(Limits(max_no_progress=3))
     ran = []
 
     @fuse.tool
     def search(query):
         ran.append(query)
-        return f"results for {query} {len(ran)}"
+        return f"results for {query}"
 
     search(query="cats")
     search(query="dogs")
     search(query="cats")
+    search(query="birds")  # something else in between: the row begins anew
+    search(query="cats")
+    search(query="dogs")
     with pytest.raises(FuseTripped) as caught:
         search(query="cats")
-    assert caught.value.trip.reason == "identical_calls"
-    assert ran == ["cats", "dogs", "cats"]
+    assert caught.value.trip.reason == "no_progress"
+    assert ran == ["cats", "dogs", "cats", "birds", "cats", "dogs", "cats"]
+    with pytest.raises(FuseTripped):
+        search(query="fish")
+    assert ran[-1] == "cats"  # refused before it runs
 
 
-def test_cycle_detection():
-    assert find_cycle(list("xABABAB"), 6, 3) == (["A", "B"], 3)
-    assert find_cycle(list("ABCABCABC"), 6, 3) == (["A", "B", "C"], 3)
-    assert find_cycle(list("AAAA"), 6, 3) is None
-    assert find_cycle(list("ABABAC"), 6, 3) is None
-    fuse = Fuse(Limits(max_identical_calls=None, max_cycle_repeats=3))
-    for _ in range(2):
-        for name in ("open", "close"):
-            fuse.before_tool(name, {"path": "a.txt"})
-            fuse.after_tool(name, {"path": "a.txt"}, "ok")
-    fuse.before_tool("open", {"path": "a.txt"})
-    fuse.after_tool("open", {"path": "a.txt"}, "ok")
-    with pytest.raises(FuseTripped) as caught:
-        fuse.before_tool("close", {"path": "a.txt"})
-    assert caught.value.trip.detail["pattern"] == ["open", "close"]
-
-
-def test_no_progress_and_error_streak():
-    fuse = Fuse(Limits(max_identical_calls=None, max_no_progress=3))
-    for _ in range(2):
+def test_no_progress_and_error_streak_by_hand():
+    fuse = Fuse(Limits(max_no_progress=3))
+    for _ in range(3):
         fuse.before_tool("status", {"job": 1})
         fuse.after_tool("status", {"job": 1}, {"state": "pending"})
     fuse.before_tool("status", {"job": 1})
@@ -220,9 +209,9 @@ def test_replay_cli_jsonl(tmp_path, capsys):
     prices.write_text(json.dumps({"gpt-x": [1.0, 4.0]}), encoding="utf-8")
     assert main(["replay", str(path), "--prices", str(prices)]) == 1
     out = capsys.readouterr().out
-    assert "would stop the run at event 6: search returned the same result 3 times in a row." in out
-    assert "Potential saving: 4 model calls, 3 tool calls, 4,400 tokens" in out
-    assert main(["replay", str(path), "--max-no-progress", "0", "--max-identical-calls", "0"]) == 0
+    assert "would stop the run at event 10: 4 calls in a row brought nothing new: search." in out
+    assert "Potential saving: 2 model calls, 1 tool calls, 2,200 tokens" in out
+    assert main(["replay", str(path), "--max-no-progress", "0"]) == 0
 
 
 def test_replay_otlp_trace(tmp_path, capsys):

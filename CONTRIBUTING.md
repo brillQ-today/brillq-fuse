@@ -13,7 +13,7 @@ Problems, ideas, measurements and pull requests are welcome, in English or Polis
 
 - **Another way to report usage.** `usage.py` reads the answers of model providers. A response format that it does not read is easy to add with a sample answer.
 - **A recording from another framework** that `replay` does not understand.
-- **A loop that gets through**: the list of calls is enough to make it a test.
+- **A loop that gets through, or a good run that is stopped**: the list of calls is enough to make it a test in [`tests/runs.py`](tests/runs.py).
 
 ## Set up
 
@@ -58,9 +58,11 @@ GitHub runs the same checks for every pull request, on Linux with Python 3.10 to
 |---|---|
 | [`cli.py`](src/brillq_fuse/cli.py) | Command line interface |
 | [`fuse.py`](src/brillq_fuse/fuse.py) | The breaker: budgets, loop detection and the trip |
+| [`progress.py`](src/brillq_fuse/progress.py) | When a call is the same as another, and which calls bring a run forward |
 | [`replay.py`](src/brillq_fuse/replay.py) | Replaying a recorded run through a fuse: where would it have stopped, and what could that have saved? |
+| [`savings.py`](src/brillq_fuse/savings.py) | What the reports of many runs say about a fuse in production |
 | [`usage.py`](src/brillq_fuse/usage.py) | Token usage read from responses of different model providers |
-| [`visual.py`](src/brillq_fuse/visual.py) | The picture and the report of a replayed run: what it spent, where a fuse would stop it, what that could save |
+| [`visual.py`](src/brillq_fuse/visual.py) | The pictures and the reports: a replayed run with the place where a fuse would stop it, and the savings of many runs |
 | [`validation/`](validation) | measurements on data made by others |
 | [`skills/`](skills) | the skill that teaches coding agents to use the library |
 | [`tests/`](tests) | the tests; `test_console.py` and `test_report.py` are the same in every brillQ library |

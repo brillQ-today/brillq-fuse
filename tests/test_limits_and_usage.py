@@ -19,11 +19,10 @@ from brillq_fuse import (
     load_events,
     read_usage,
     replay,
-    signature,
 )
 from brillq_fuse.cli import main
 
-OFF = {"max_identical_calls": None, "max_no_progress": None, "max_cycle_repeats": None, "max_error_streak": None}
+OFF = {"max_no_progress": None, "max_error_streak": None}
 
 
 def calls_until_trip(fuse, calls):
@@ -43,9 +42,8 @@ def calls_until_trip(fuse, calls):
 @pytest.mark.parametrize("limits, ran, reason", [
     ({"max_tool_calls": 3}, 3, "tool_calls"),
     ({"max_calls_per_tool": {"t": 3}}, 3, "calls_per_tool"),
-    ({"max_identical_calls": 3}, 3, "identical_calls"),
-    ({"max_no_progress": 3}, 3, "no_progress"),
-    ({"max_no_progress": 25}, 25, "no_progress"),
+    ({"max_no_progress": 3}, 4, "no_progress"),
+    ({"max_no_progress": 25}, 26, "no_progress"),
     ({"max_error_streak": 30}, 40, None),
 ])
 def test_exact_number_of_calls(limits, ran, reason):
@@ -66,44 +64,11 @@ def test_budgets_allow_the_limit_and_stop_after_it():
     assert not exact.tripped
 
 
-def test_identical_calls_far_apart_and_long_cycles():
+def test_long_runs():
     calls = [("poll" if n % 600 == 0 else "x", {"n": 0 if n % 600 == 0 else n}, n, None) for n in range(3000)]
-    fuse = Fuse(Limits(**{**OFF, "max_identical_calls": 3}))
-    assert calls_until_trip(fuse, calls) == (1800, "identical_calls")
-    assert fuse.trip.message == "run: poll would run a 4th time with the same arguments"
-    cycle = [("t", {"n": n % 300}, n, None) for n in range(1000)]
-    long = Limits(**{**OFF, "max_cycle_repeats": 2, "max_cycle_length": 300})
-    assert calls_until_trip(Fuse(long), cycle) == (599, "cycle")
-
-
-def test_what_counts_as_the_same_call():
-    assert signature("t", '{"b": 1, "a": 2}') == signature("t", {"a": 2, "b": 1})
-    assert signature("t", "{not json") != signature("t", "{not json}")
-    assert signature("t", {"q": "\ud83d"}) == signature("t", {"q": "\ud83d"})
-    assert signature("t", {"s": {"a", "b", "c"}}) == signature("t", {"s": {"c", "b", "a"}})
-    assert signature("t", {1: "a", "b": 2}) != signature("t", {1: "a", "b": 3})
-    fuse = Fuse(Limits(**{**OFF, "max_identical_calls": 1}))
-
-    @fuse.tool(name="find")
-    def search(query, limit=10, **options):
-        return query
-
-    search("cats")
-    search("cats", lang="pl")
-    with pytest.raises(FuseTripped):
-        search(query="cats", limit=10)
-    with pytest.raises(TypeError):
-        Fuse().tool(search.__wrapped__)()
-
-
-def test_cycle_names_keep_colons():
-    fuse = Fuse(raise_on_trip=False)
-    for name in ["mcp:open", "mcp:close"] * 3:
-        fuse.before_tool(name, {})
-        fuse.after_tool(name, {})
-    assert fuse.trip.detail["pattern"] == ["mcp:open", "mcp:close"]
-    fuse.before_tool("other")  # keeps recording after the trip
-    assert fuse.report()["trip"]["reason"] == "cycle"
+    assert calls_until_trip(Fuse(), calls) == (3000, None)
+    circle = [("t", {"n": n % 300}, n % 300, None) for n in range(1000)]
+    assert calls_until_trip(Fuse(), circle) == (601, "no_progress")
 
 
 def test_child_shows_the_shared_budget():
@@ -211,17 +176,22 @@ def test_replay_agrees_with_a_live_run():
             assert result.saved.get(key, 0) + theirs[used] == pytest.approx(everything[used], abs=2e-6)
 
 
-def test_recordings_with_gaps_do_not_look_like_loops():
+def test_recordings_with_gaps_do_not_look_like_loops(tmp_path, capsys):
     def trip(*events):
         return replay(load_events(jsonl(*events)), Limits()).trip
 
-    assert trip(*[{"type": "tool", "name": "a", "args": {"i": 1}}] * 3) is None  # results not recorded
     assert trip(*[{"type": "tool", "name": "a"}] * 6) is None
     assert trip(*[{"type": "tool", "name": "a", "args": {"i": i}, "result": i, "error": False} for i in range(6)]) is None
     assert trip(*[{"type": "tool", "name": "a", "args": {"i": i}, "error": "x"} for i in range(5)])["reason"] == "error_streak"
     assert load_events('{"type": "tool", "name": "a", "args": {}, "result": "x\u2028y"}\n\n{"type": "note"}')[0].result == "x\u2028y"
     timed = [{"type": "tool", "name": "a", "time": t} for t in (1, 11)]
     assert replay(load_events(jsonl(*timed)), Limits(max_seconds=10)).trip["reason"] == "seconds"
+    without_results = [{"type": "tool", "name": "a", "args": {"i": 1}}] * 5  # the arguments alone have to do
+    assert trip(*without_results[:4]) is None and trip(*without_results)["reason"] == "no_progress"
+    (tmp_path / "run.jsonl").write_text(jsonl(*without_results), encoding="utf-8")
+    assert main(["replay", str(tmp_path / "run.jsonl")]) == 1
+    assert "does not say what 5 of the tool calls returned. They are compared by their arguments alone." in capsys.readouterr().out
+    assert main(["replay", str(tmp_path / "run.jsonl"), "--may-repeat", "a"]) == 0
 
 
 @pytest.mark.parametrize("text, message", [('{"type": "llm"}\n{x', "line 2 is not valid JSON"), ("[1]", "line 1: an event must be")])

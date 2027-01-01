@@ -1,4 +1,4 @@
-"""Command line interface: ``brillq-fuse replay`` a recorded run against budgets."""
+"""Command line interface: ``brillq-fuse replay`` a recorded run against limits, or add up the ``savings`` of many runs."""
 
 from __future__ import annotations
 
@@ -6,19 +6,23 @@ import argparse
 import json
 import sys
 import warnings
+from collections.abc import Mapping
 from pathlib import Path
+from typing import Any
 
 from . import __version__
 from ._console import echo, report_option, run_cli, save_report
 from .fuse import Limits, Prices
 from .replay import load_events, replay
+from .savings import load_reports, sum_reports
 
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="brillq-fuse",
         description="Replay a recorded agent run (JSON Lines events or OTLP JSON traces) "
-        "against budgets and loop rules, and show where it would have stopped and what that could have saved.",
+        "against budgets and loop rules, and show where it would have stopped and what that could have saved. "
+        "Or add up the reports of runs in production.",
     )
     parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -34,10 +38,14 @@ def build_parser() -> argparse.ArgumentParser:
     cmd.add_argument("--max-steps", type=int)
     cmd.add_argument("--max-tool-calls", type=int)
     cmd.add_argument("--max-input-tokens-per-call", type=int)
-    cmd.add_argument("--max-identical-calls", type=int, default=4)
-    cmd.add_argument("--max-no-progress", type=int, default=3)
-    cmd.add_argument("--max-cycle-repeats", type=int, default=3)
-    cmd.add_argument("--max-error-streak", type=int, default=5)
+    cmd.add_argument("--max-no-progress", type=int, default=4, help="calls in a row that bring nothing new (4; 0 for no limit)")
+    cmd.add_argument("--max-error-streak", type=int, default=5, help="calls in a row that fail (5; 0 for no limit)")
+    cmd.add_argument("--may-repeat", action="append", default=[], metavar="TOOL",
+                     help="a tool that may repeat itself, such as one that waits for a job; can be given several times")
+    cmd.add_argument("--json", action="store_true", help="print JSON")
+    report_option(cmd)
+    cmd = sub.add_parser("savings", help="add up the reports of many runs in production")
+    cmd.add_argument("reports", help="file with what fuse.report() gave for each run, one per line (.jsonl), or - for stdin")
     cmd.add_argument("--json", action="store_true", help="print JSON")
     report_option(cmd)
     return parser
@@ -45,9 +53,17 @@ def build_parser() -> argparse.ArgumentParser:
 
 def _main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
-    raw = sys.stdin.buffer.read() if args.events == "-" else Path(args.events).read_bytes()
+    return _savings(args) if args.command == "savings" else _replay(args)
+
+
+def _read(path: str) -> str:
+    raw = sys.stdin.buffer.read() if path == "-" else Path(path).read_bytes()
+    return raw.decode(json.detect_encoding(raw))
+
+
+def _replay(args: argparse.Namespace) -> int:
     prices = Prices(json.loads(Path(args.prices).read_bytes())) if args.prices else None
-    events = load_events(raw.decode(json.detect_encoding(raw)))
+    events = load_events(_read(args.events))
     if not events:
         raise ValueError(f"no model or tool calls recognised in {args.events}")
     if args.max_cost is not None and prices is None:
@@ -57,10 +73,9 @@ def _main(argv: list[str] | None = None) -> int:
         max_output_tokens=args.max_output_tokens, max_cost=args.max_cost,
         max_seconds=args.max_seconds, max_steps=args.max_steps, max_tool_calls=args.max_tool_calls,
         max_input_tokens_per_call=args.max_input_tokens_per_call,
-        max_identical_calls=args.max_identical_calls or None,
         max_no_progress=args.max_no_progress or None,
-        max_cycle_repeats=args.max_cycle_repeats or None,
         max_error_streak=args.max_error_streak or None,
+        may_repeat=args.may_repeat,
     )
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")  # what they say is printed below
@@ -86,17 +101,64 @@ def _main(argv: list[str] | None = None) -> int:
         if result.under_way:
             echo(f"That includes {len(result.under_way)} under way at the stop: event "
                  + ", ".join(str(index + 1) for index in result.under_way) + ".")
-        echo("Potential saving: "
-             + _calls(saved["model_calls"], saved["tool_calls"], saved["total_tokens"], saved["cost"]) + ".")
+        echo(f"Potential saving: {_spent(saved)}.")
+        unknown = sum(event.type == "tool" and not event.has_result and event.error is None for event in events)
+        if unknown and result.trip["reason"] == "no_progress":
+            echo(f"The recording does not say what {unknown} of the tool calls returned. They are compared by their arguments alone.")
+    _gaps(used)
+    return 0 if result.stopped_at is None else 1
+
+
+def _savings(args: argparse.Namespace) -> int:
+    reports = load_reports(_read(args.reports))
+    sums = sum_reports(reports)
+    watched, guarded = sums["watched"], sums["guarded"]
+    if not watched["runs"] + guarded["runs"]:
+        raise ValueError(f"no report of a run in {args.reports}" + (", only reports of child fuses" if reports else ""))
+    if args.report:
+        from . import visual
+
+        save_report(args.report, visual.draw_savings(sums, reports), visual.report_savings(sums, reports))
+    if args.json:
+        echo(json.dumps(sums, indent=2))
+        return 0
+    echo(f"{watched['runs'] + guarded['runs']} runs. Costs are in the currency of your price list.")
+    if watched["runs"]:
+        echo(f"Watched (the fuse takes notes, the run goes on): {watched['tripped']} of {watched['runs']} runs tripped{_reasons(watched)}.")
+        echo(f"  Spent after the trip, measured: {_spent(watched['spent_after_trip'])}.")
+        echo(f"  Spent in all watched runs: {_spent(watched['spent'])}.")
+    if guarded["runs"]:
+        echo(f"Guarded (the fuse stops the run): {guarded['tripped']} of {guarded['runs']} runs tripped{_reasons(guarded)}.")
+        echo(f"  Spent in the runs that tripped: {_spent(guarded['spent_in_tripped_runs'])}.")
+        echo(f"  Calls refused: {guarded['refused_calls']:,}. What they would have cost is not known.")
+        if any(guarded["spent_after_trip"].values()):
+            echo(f"  Spent after the trip all the same: {_spent(guarded['spent_after_trip'])}. "
+                 "A call that is only recorded, without before_llm or before_tool, cannot be refused.")
+    if sums["reports_of_children"]:
+        echo(f"Reports of child fuses left out, because their team's report holds what they spent: {sums['reports_of_children']}")
+    _gaps(sums)
+    return 0
+
+
+def _spent(amounts: Mapping[str, float]) -> str:
+    return _calls(amounts["model_calls"], amounts["tool_calls"], amounts["total_tokens"], amounts["cost"])
+
+
+def _calls(models: float, tools: float, tokens: float, cost: float) -> str:
+    return f"{models} model calls, {tools} tool calls, {tokens:,} tokens, cost {cost:.4f}"
+
+
+def _reasons(group: Mapping[str, Any]) -> str:
+    found = ", ".join(f"{reason} {count}" for reason, count in sorted(group["reasons"].items(), key=lambda item: -item[1]))
+    return f" ({found})" if found else ""
+
+
+def _gaps(used: Mapping[str, Any]) -> None:
+    """Names what is missing in the costs."""
     if used["unpriced_models"]:
         echo("No price for: " + ", ".join(used["unpriced_models"]))
     if used["unmetered_calls"]:
         echo(f"Model calls without usage: {used['unmetered_calls']}")
-    return 0 if result.stopped_at is None else 1
-
-
-def _calls(models: int, tools: int, tokens: int, cost: float) -> str:
-    return f"{models} model calls, {tools} tool calls, {tokens:,} tokens, cost {cost:.4f}"
 
 
 def main(argv: list[str] | None = None) -> int:

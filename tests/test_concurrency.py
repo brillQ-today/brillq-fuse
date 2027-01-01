@@ -29,12 +29,8 @@ def run_threads(count, work):
     return stopped
 
 
-@pytest.mark.parametrize("limits, same", [
-    (Limits(max_tool_calls=5, max_identical_calls=None), False),
-    (Limits(max_calls_per_tool={"work": 5}, max_identical_calls=None), False),
-    (Limits(max_identical_calls=5, max_no_progress=None), True),
-])
-def test_threads_cannot_pass_a_call_limit_together(limits, same):
+@pytest.mark.parametrize("limits", [Limits(max_tool_calls=5), Limits(max_calls_per_tool={"work": 5})])
+def test_threads_cannot_pass_a_call_limit_together(limits):
     fuse = Fuse(limits)
     ready = threading.Barrier(20)
     ran = []
@@ -47,7 +43,7 @@ def test_threads_cannot_pass_a_call_limit_together(limits, same):
 
     def attempt(number):
         ready.wait()
-        work(0 if same else number)
+        work(number)
 
     assert len(run_threads(20, attempt)) >= 15
     assert len(ran) == 5

@@ -1,1 +1,3 @@
-# The measurement needs brillq-fuse itself, git and the Python standard library, nothing else.
+# DetectLoops of Pydantic AI, to compare with. Everything else needs only brillq-fuse itself, git and the Python standard library.
+pydantic-ai-harness==1.1.0
+pydantic-ai-slim==2.85.0

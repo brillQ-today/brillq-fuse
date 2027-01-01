@@ -16,9 +16,9 @@ The `main` branch and the latest release.
 
 ## What counts as a vulnerability
 
-- a call that starts although a limit that can be checked before the call has been reached: steps, tool calls, repeats, a budget that is already used up. This includes calls made at the same time from several threads or tasks;
+- a call that starts although a limit that can be checked before the call has been reached (steps, tool calls, a budget that is already used up), or after a trip if the fuse does not only watch. This includes calls made at the same time from several threads or tasks;
 - usage that a supported provider reports and the fuse leaves out or counts too low, without a warning;
-- a recorded run or a price file that makes `replay` read or write anything else than the files you named.
+- a recorded run, a file of reports or a price file that makes `replay` or `savings` read or write anything else than the files you named.
 
 In every brillQ library also: a report page that runs a script or loads something, input that reaches the terminal as a control sequence, and a small input that keeps the tool busy without end or fills the memory.
 
@@ -27,10 +27,10 @@ In every brillQ library also: a report page that runs a script or loads somethin
 | | |
 |---|---|
 | Network | none: the fuse never calls a model or a tool by itself |
-| Files | reads the recorded run and the price file you name; writes the report you ask for |
+| Files | reads the recorded run, the reports and the price file you name; writes the report you ask for |
 | Programs | none |
 | Environment | `NO_COLOR`, `FORCE_COLOR`, `CLICOLOR_FORCE` and `TERM` for the colours, `BRILLQ_DEBUG` to show full errors |
-| Data run as code | never: no `eval`, `exec` or `pickle` |
+| Data run as code | never: no `eval`, `exec` or `pickle`. To compare the arguments and results of your tools, the fuse reads them as `copy` does, which calls methods of these objects |
 | Other packages | none at run time |
 
 ## Known limits
@@ -39,7 +39,7 @@ These follow from how the library works. They are not vulnerabilities, and the [
 
 - **The fuse counts what goes through it.** A model or tool call made around it is not seen. Keep a spending limit in your provider's account as well.
 - **One call can go past a token, cost or time budget**, because its size is known only afterwards. The next call is stopped.
-- **Loops are recognised by equal arguments.** A timestamp or a random number in the arguments hides one.
+- **Loops are recognised by equal calls with equal results.** The same question in other words hides one, and so does a time stamp in every result. Budgets hold such a run.
 
 ## Where the code comes from
 

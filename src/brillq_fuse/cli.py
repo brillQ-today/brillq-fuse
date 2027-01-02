@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import sys
 import warnings
 from collections.abc import Mapping
@@ -11,10 +12,39 @@ from pathlib import Path
 from typing import Any
 
 from . import __version__
-from ._console import echo, report_option, run_cli, save_report
+from ._console import echo, explain, one_line, report_option, run_cli, save_report
 from .fuse import Limits, Prices, counted
-from .replay import load_events, replay
+from .replay import left_out, load_events, replay
 from .savings import load_reports, sum_reports
+
+
+def _whole(text: str, least: int = 0) -> int:
+    """A budget of the command line: a whole number, 0 or more. A budget of 0 lets no call of its kind begin."""
+    try:
+        value = int(text)
+    except ValueError:
+        value = -1
+    if value < least:
+        raise argparse.ArgumentTypeError(f"{text!r} is not a whole number from {least} on")
+    return value
+
+
+def _amount(text: str) -> float:
+    try:
+        value = float(text)
+    except ValueError:
+        value = math.nan
+    if not (math.isfinite(value) and value >= 0):
+        raise argparse.ArgumentTypeError(f"{text!r} is not a number from 0 on")
+    return value
+
+
+def _row(text: str) -> int | None:
+    """The limit of a loop rule: 1 or more, or the word ``none``, which switches the rule off."""
+    try:
+        return None if text.strip().lower() == "none" else _whole(text, 1)
+    except argparse.ArgumentTypeError as error:
+        raise argparse.ArgumentTypeError(f"{error}; give none to switch the rule off") from None
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -30,16 +60,18 @@ def build_parser() -> argparse.ArgumentParser:
     cmd = sub.add_parser("replay", help="replay a recorded run")
     cmd.add_argument("events", help="events file (.jsonl) or OTLP JSON trace, or - for stdin")
     cmd.add_argument("--prices", help="JSON file: {\"model or pattern\": [input, output, cached_input]}")
-    cmd.add_argument("--max-total-tokens", type=int, help="tokens of the whole run, input and output together")
-    cmd.add_argument("--max-input-tokens", type=int, help="input tokens of the whole run")
-    cmd.add_argument("--max-output-tokens", type=int, help="output tokens of the whole run")
-    cmd.add_argument("--max-cost", type=float, help="cost of the whole run, in the currency of --prices")
-    cmd.add_argument("--max-seconds", type=float, help="running time in seconds")
-    cmd.add_argument("--max-steps", type=int, help="model calls")
-    cmd.add_argument("--max-tool-calls", type=int, help="tool calls")
-    cmd.add_argument("--max-input-tokens-per-call", type=int, help="input tokens of a single model call")
-    cmd.add_argument("--max-no-progress", type=int, default=4, help="calls in a row that bring nothing new (4; 0 for no limit)")
-    cmd.add_argument("--max-error-streak", type=int, default=5, help="calls in a row that fail (5; 0 for no limit)")
+    cmd.add_argument("--max-total-tokens", type=_whole, metavar="N", help="tokens of the whole run, input and output together")
+    cmd.add_argument("--max-input-tokens", type=_whole, metavar="N", help="input tokens of the whole run")
+    cmd.add_argument("--max-output-tokens", type=_whole, metavar="N", help="output tokens of the whole run")
+    cmd.add_argument("--max-cost", type=_amount, metavar="AMOUNT", help="cost of the whole run, in the currency of --prices")
+    cmd.add_argument("--max-seconds", type=_amount, metavar="SECONDS", help="running time in seconds")
+    cmd.add_argument("--max-steps", type=_whole, metavar="N", help="model calls")
+    cmd.add_argument("--max-tool-calls", type=_whole, metavar="N", help="tool calls")
+    cmd.add_argument("--max-input-tokens-per-call", type=_whole, metavar="N", help="input tokens of a single model call")
+    cmd.add_argument("--max-no-progress", type=_row, default=4, metavar="N",
+                     help="calls in a row that bring nothing new: 1 or more (4 if not given), or none to switch the rule off")
+    cmd.add_argument("--max-error-streak", type=_row, default=5, metavar="N",
+                     help="calls in a row that fail: 1 or more (5 if not given), or none to switch the rule off")
     cmd.add_argument("--may-repeat", action="append", default=[], metavar="TOOL",
                      help="a tool that may repeat itself, such as one that waits for a job; can be given several times")
     cmd.add_argument("--json", action="store_true", help="print JSON")
@@ -61,11 +93,20 @@ def _read(path: str) -> str:
     return raw.decode(json.detect_encoding(raw))
 
 
+def _prices(path: str) -> Prices:
+    """The price list of a file. What is wrong with it is said in one line that names the file."""
+    try:
+        return Prices(json.loads(Path(path).read_bytes()))
+    except (ValueError, RecursionError) as error:
+        raise ValueError(f"{one_line(path)}: {explain(error)}") from None
+
+
 def _replay(args: argparse.Namespace) -> int:
-    prices = Prices(json.loads(Path(args.prices).read_bytes())) if args.prices else None
+    prices = _prices(args.prices) if args.prices else None
     events = load_events(_read(args.events))
     if not events:
-        raise ValueError(f"no model or tool calls recognised in {args.events}")
+        rest = f", only {left_out(events.not_read)}" if events.not_read else ""
+        raise ValueError(f"no model or tool calls recognised in {one_line(args.events)}{rest}")
     if args.max_cost is not None and prices is None:
         raise ValueError("--max-cost needs --prices")
     limits = Limits(
@@ -73,8 +114,7 @@ def _replay(args: argparse.Namespace) -> int:
         max_output_tokens=args.max_output_tokens, max_cost=args.max_cost,
         max_seconds=args.max_seconds, max_steps=args.max_steps, max_tool_calls=args.max_tool_calls,
         max_input_tokens_per_call=args.max_input_tokens_per_call,
-        max_no_progress=args.max_no_progress or None,
-        max_error_streak=args.max_error_streak or None,
+        max_no_progress=args.max_no_progress, max_error_streak=args.max_error_streak,
         may_repeat=args.may_repeat,
     )
     with warnings.catch_warnings():
@@ -105,6 +145,11 @@ def _replay(args: argparse.Namespace) -> int:
         unknown = sum(event.type == "tool" and not event.has_result and event.error is None for event in events)
         if unknown and result.trip["reason"] == "no_progress":
             echo(f"The recording does not say what {unknown} of the tool calls returned. They are compared by their arguments alone.")
+    unnamed = sum(event.type == "tool" and not event.has_args for event in events)
+    if unnamed:
+        echo(f"The recording does not say with what {unnamed} of the tool calls were made. None of them counts as a repeat.")
+    if result.not_read:
+        echo(f"Not read, because they are neither model calls nor tool calls: {left_out(result.not_read)}.")
     _gaps(used)
     return 0 if result.stopped_at is None else 1
 
@@ -114,7 +159,7 @@ def _savings(args: argparse.Namespace) -> int:
     sums = sum_reports(reports)
     watched, guarded = sums["watched"], sums["guarded"]
     if not watched["runs"] + guarded["runs"]:
-        raise ValueError(f"no report of a run in {args.reports}" + (", only reports of child fuses" if reports else ""))
+        raise ValueError(f"no report of a run in {one_line(args.reports)}" + (", only reports of child fuses" if reports else ""))
     if args.report:
         from . import visual
 
@@ -149,14 +194,14 @@ def _calls(models: float, tools: float, tokens: float, cost: float) -> str:
 
 
 def _reasons(group: Mapping[str, Any]) -> str:
-    found = ", ".join(f"{reason} {count}" for reason, count in sorted(group["reasons"].items(), key=lambda item: -item[1]))
+    found = ", ".join(f"{one_line(reason)} {count}" for reason, count in sorted(group["reasons"].items(), key=lambda item: -item[1]))
     return f" ({found})" if found else ""
 
 
 def _gaps(used: Mapping[str, Any]) -> None:
     """Names what is missing in the costs."""
     if used["unpriced_models"]:
-        echo("No price for: " + ", ".join(used["unpriced_models"]))
+        echo("No price for: " + ", ".join(map(one_line, used["unpriced_models"])))
     if used["unmetered_calls"]:
         echo(f"Model calls without usage: {used['unmetered_calls']}")
 

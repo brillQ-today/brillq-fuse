@@ -16,15 +16,16 @@ compatibility: Requires Python 3.10+ and the brillq-fuse package (pip install gi
    fuse = Fuse(Limits(max_total_tokens=200_000, max_steps=40, max_seconds=600))
    ```
    Add `max_cost` only together with a price table taken from the provider's current price list. Never invent prices. Without the table, `max_cost` is refused.
-3. Before every model call run `fuse.before_llm()`; after it run `fuse.record_llm(response)`.
+3. Before every model call run `fuse.before_llm()`; after it run `fuse.record_llm(response)`. Or decorate the function that makes the call with `@fuse.watch`, not both.
 4. Around every tool call run `call = fuse.before_tool(name, args)` and `fuse.after_tool(call, result=result)` (or `error=exc`), or decorate tool functions with `@fuse.tool`. Give the arguments that the model wrote: a context object that differs each time would hide every repeat.
-5. Catch `FuseTripped` at the top of the run. Stop the run, keep the partial result, and report `stop.trip.reason` and `stop.trip.message` to the user.
+5. Catch `FuseTripped` at the top of the run. Stop the run, keep the partial result, and report `stop.trip.reason` and `stop.trip.message` to the user. `stop.ran` tells whether the call that raised it had run.
 6. For sub-agents use `fuse.child("name", Limits(...))` so all of them share the parent budget.
 7. Optionally add `fuse.budget_note()` to the system prompt each turn.
 
 ## Choosing limits
 
-- Start from a recorded run: `brillq-fuse replay run.jsonl --max-steps 30` shows where the run would stop and what that could save. It is a replay, so report the figure as a potential saving, not as one made in production.
+- Start from a recorded run: `brillq-fuse replay run.jsonl --max-steps 30` shows where the run would stop and what that could save. It is a replay, so report the figure as a potential saving, not as one made in production. If it says that lines were not read, look at them first: what is not read is missing in the figures.
+- Every call that begins counts, also one that fails, times out or is cancelled. Leave room for retries in `max_steps` and `max_tool_calls`.
 - If the agents of the run worked in parallel, the recording needs the time at which each call began and ended: a trace has both, in JSON Lines they are `"start"` and `"time"`.
 - Two loop rules are on by default. `max_no_progress` (4) is the number of calls in a row that bring nothing the run has not seen: no other call and no other result. `max_error_streak` (5) is the number of calls in a row that fail, so there is room for four retries. Keep both unless a recorded run that went well trips.
 - Name a tool that waits for something, such as a job, in `Limits(may_repeat=("get_job_status",))`, and set `max_seconds`. Do not raise `max_no_progress` for it.

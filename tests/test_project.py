@@ -1,5 +1,6 @@
 """The documents of the repository: one version everywhere, and links that lead somewhere."""
 
+import ast
 import re
 import runpy
 from html import unescape
@@ -7,9 +8,11 @@ from pathlib import Path
 from urllib.parse import unquote
 
 import pytest
+from runs import CALLS, LEGITIMATE, LOOPS
 
 import brillq_fuse
 from brillq_fuse.cli import main
+from brillq_fuse.progress import confirms
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -42,6 +45,18 @@ def test_the_readme_shows_what_the_commands_print(capsys):
                           (["savings", str(examples / "reports.jsonl")], 0)):
         assert main(command) == code
         assert f"```text\n{capsys.readouterr().out}```\n" in read("README.md")
+
+
+def test_the_readme_counts_the_runs_of_the_tests():
+    assert f" {len(LEGITIMATE)} legitimate runs of {CALLS} calls that all pass" in read("README.md")
+    assert f" and {len(LOOPS)} loops with the call at which each one stops" in read("README.md")
+
+
+def test_the_readme_says_what_a_confirmation_is():
+    table, others = re.search(r"(?s)#### What is a confirmation\n(.*?)\n## ", read("README.md"))[1].split("\nEverything else is an answer")
+    examples = [ast.literal_eval(code) for line in table.split("\n|")[3:] for code in re.findall("`([^`]+)`", line.split(" | ")[1])]
+    answers = [ast.literal_eval(code) for code in re.findall("`([^`]+)`", others.split(". ")[0])]
+    assert (len(examples), len(answers)) == (10, 4) and all(map(confirms, examples)) and not any(map(confirms, answers))
 
 
 @pytest.mark.skipif(not (ROOT / "validation").is_dir(), reason="the source archive has no measurement")

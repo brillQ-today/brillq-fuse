@@ -133,11 +133,30 @@ The rules:
 | no progress | several calls in a row bring nothing that the run has not seen (`max_no_progress`, 4) |
 | error streak | several calls in a row fail (`max_error_streak`, 5) |
 
-Budgets are checked **before** a call where possible, so the expensive call is not made. The two loop rules are on by default and decide when a call ends, because its result counts. A child fuse gives each sub-agent its own limits while all of them count toward one shared budget.
+Budgets are checked **before** a call where possible, so the expensive call is not made. A budget of 0 lets no call of its kind begin, `None` means no limit. The two loop rules are on by default and decide when a call ends, because its result counts. A child fuse gives each sub-agent its own limits while all of them count toward one shared budget.
+
+### What counts as a call
+
+**Every call that begins counts, however it ends**: with an answer, an error, a timeout or a cancelled task, or never.
+
+- **A model call** is one step. Its tokens and its cost are added when its answer comes. Without an answer the report lists it under `unmetered_calls`.
+- **A tool call** counts in total and for its tool. If it times out or is cancelled, it has failed and counts toward the error streak too. Calls that fail at the same time are one failure there.
+- **A call that the fuse refuses** has not begun. It is counted apart, in `refused_calls`.
+
+### What a program gets when the fuse trips
+
+| A call that | gets |
+|---|---|
+| has not begun | `FuseTripped`, and `stop.ran` is false: it did not run |
+| trips the fuse with its own end, such as the fifth call with the same result | `FuseTripped` in place of its result, and `stop.ran` is true: it did run |
+| is under way when another call trips the fuse | its result or its own error, as without a fuse. It counts as spent, and the next call is refused |
+| is cancelled | `CancelledError`, as without a fuse |
+
+After the trip no call begins, not even inside a function that began before it. Such a function did run in part, so `stop.ran` is true for it.
 
 ### What counts as progress
 
-A call makes progress when it brings something that the run has not seen: a call that was not made before, or another result of the same call. The run is stuck when `max_no_progress` calls in a row bring nothing of that kind and one of them has come for the third time. A second look at anything is allowed.
+A call makes progress when it brings something that the run has not seen: a call that was not made before, or another result of the same call. The run is stuck when `max_no_progress` calls in a row bring nothing of that kind and one of them has come for the third time. A second look at anything is allowed, unless you set `max_no_progress=1`.
 
 | With the default limits | |
 |---|---|
@@ -146,12 +165,23 @@ A call makes progress when it brings something that the run has not seen: a call
 | nothing but a number, a time or a random id in the arguments changes, and the result stays the same | stops at the 21st call |
 | polling a job that moves on, reading a file after an edit, tests after each change, `next_page()` | goes on, within the budgets |
 
-- **Writing tools.** "ok" says only that the call was made. The same write with the same arguments and the same "ok" is no progress, a write with other arguments is.
+- **Writing tools.** A confirmation says only that the call was made. The same write with the same arguments and the same confirmation is no progress. A write with other arguments is, also if they differ in nothing but a number. [What a confirmation is](#what-is-a-confirmation) stands below.
 - **Retries.** A call that fails is no repeat, it counts toward `max_error_streak`. The fuse trips at the fifth failure in a row, so there is room for four retries, and every success starts the count again.
-- **Waiting.** Fuse does not guess from names which tool waits. Name it, and only time and the budgets on calls hold it: `Limits(may_repeat=("get_job_status",), max_seconds=900)`. The same goes for a tool whose repeats are meant, such as one that presses a key.
+- **Waiting.** Fuse does not guess from names which tool waits. Name it, and only time and the budgets on calls hold it: `Limits(may_repeat=("get_job_status",), max_seconds=900)`. Neither its repeats nor its failures count then, and its success does not end a row of failures of other tools. The same goes for a tool whose repeats are meant, such as one that presses a key.
 - **Talking with people.** An agent that looks up the same record after every message needs a higher limit, such as `max_no_progress=8`, or a child fuse for each message.
 
-`None` switches a rule off. The [tests](tests/runs.py) hold 22 legitimate runs of 55 calls that all pass, two of them with a waiting tool that is named, and 63 loops with the call at which each one stops. They are our own work.
+`None` switches a rule off. The [tests](tests/runs.py) hold 27 legitimate runs of 55 calls that all pass, two of them with a waiting tool that is named, and 65 loops with the call at which each one stops. They are our own work.
+
+#### What is a confirmation
+
+| A result that is | for example |
+|---|---|
+| nothing | `None`, `""`, `"null"` |
+| `True`, or a whole number from 1 to 299: a count, or a status such as 204 | `True`, `3`, `"204"` |
+| a text of less than 100 characters with a word such as ok, done, success, created, updated, deleted, saved or sent, and without the number 0 or a word such as no, not, already or failed | `"Email sent."`, `"Query OK, 1 row affected"` |
+| an object, also as JSON text, with nothing but such values, and nothing in a field for errors | `{"status": "ok"}`, `{"rows_affected": 1, "errors": []}` |
+
+Everything else is an answer, also `[]`, `{}`, `0` and `"0 rows updated"`. If 20 calls in a row differ only in numbers and bring the same answer, they look like a loop. With the same confirmation they do not.
 
 ## 📦 Install
 
@@ -197,7 +227,9 @@ result = send_email(...)
 fuse.after_tool(call, result=result)                              # or error=exception
 ```
 
-Call these two from the tool hooks of your agent framework, or decorate tool functions, plain, async or generators, with `@fuse.tool` (and the function that calls the model with `@fuse.watch`). A fuse can be used from several threads and asyncio tasks: a call that has started counts toward the limits on calls until it ends, so calls made at the same time cannot pass a limit together. The decorators close a call however it ends, with a result, an error or a cancelled task. If you use the hooks, give every end to `after_tool`, also an error.
+Call these two from the tool hooks of your agent framework, or decorate tool functions, plain, async or generators, with `@fuse.tool`. `@fuse.watch` does the same for a function that calls the model. Use the hooks or the decorator for a call, not both. If you use the hooks, give every end to `after_tool`, also an error.
+
+A fuse can be used from several threads and asyncio tasks: calls made at the same time cannot pass a limit together. If watched functions call each other, such as one with retries around the one that asks the provider, each model call is still one step.
 
 `call` is a `Ticket`. It stands for the arguments as they were at the beginning, whatever the tool does to them. If your framework has no place to keep it, give the name and the arguments again: `fuse.after_tool("send_email", args, result)`. `signature(name, args)` is what two equal calls have in common.
 
@@ -239,9 +271,11 @@ Spent with the fuse: 5 model calls, 5 tool calls, 5,500 tokens, cost 0.0070.
 Potential saving: 4 model calls, 4 tool calls, 4,400 tokens, cost 0.0056.
 ```
 
-Input is either JSON Lines (`{"type": "llm", "model": ..., "usage": {...}}` and `{"type": "tool", "name": ..., "args": ..., "result": ..., "error": ...}`) or an OpenTelemetry trace exported as OTLP JSON with the GenAI semantic conventions. Calls without a result in the recording are compared by their arguments alone. `--may-repeat TOOL` names a tool that waits.
+Input is either JSON Lines (`{"type": "llm", "model": ..., "usage": {...}}` and `{"type": "tool", "name": ..., "args": ..., "result": ..., "error": ...}`) or an OpenTelemetry trace exported as OTLP JSON with the GenAI semantic conventions. Calls without a result in the recording are compared by their arguments alone, and a call without `"args"` repeats no other. `--may-repeat TOOL` names a tool that waits.
 
-**Calls that overlap.** Agents may work in parallel: every call begins and ends in the replay when it did in the run. A call counts when it ends. When the fuse trips, no further call begins. What is under way still ends and counts as spent, because it has been sent and is paid for. Traces hold the times; in JSON Lines give them as `"start"` and `"time"` (the end), in seconds since the start of the run.
+**What is not read.** A line, or a GenAI span of a trace, that is neither a model call nor a tool call is left out. The result says how many there are and of which type, with `--json` under `not_read`. A file of which more lines are left out than read is refused. In Python, `load_events(text)` gives a `Recording`, a list of events with the same counts in `not_read`, and `replay(events, limits, prices)` the result.
+
+**Calls that overlap.** Agents may work in parallel: every call begins and ends in the replay when it did in the run. A call counts from its beginning, and its tokens and its result from its end. When the fuse trips, no further call begins. What is under way still ends and counts as spent, because it has been sent and is paid for. Traces hold the times; in JSON Lines give them as `"start"` and `"time"` (the end), in seconds since the start of the run.
 
 ## 💰 Potential and real savings
 
@@ -288,11 +322,14 @@ Guarded (the fuse stops the run): 1 of 4 runs tripped (no_progress 1).
 - Arguments and results are compared exactly. A result that holds a time stamp or a request id always looks unseen, so leave such fields out of what you give to `after_tool`. The same question in other words is another call.
 - With `@fuse.tool` every argument counts. If one differs each time, such as a context object with the id of the call, use the two hooks with the arguments of the model, or decorate an inner function.
 - The loop rules decide when a call ends, so the call that trips the fuse has run.
-- More than 20 calls in a row that differ only in numbers look like a loop if all of them bring the same result, other than an "ok". Name a tool that does such work in `may_repeat`.
+- More than 20 calls in a row that differ only in numbers look like a loop if all of them bring the same result, other than [a confirmation](#what-is-a-confirmation). Name a tool that does such work in `may_repeat`.
 - If several agents share one fuse, the progress of one hides the loop of another: give each its own child fuse. A sub-agent that gets a fresh child fuse every time begins without a memory: guard the delegation itself as a tool, and the team's fuse sees the repeats.
 - Objects are compared by what they hold, up to 10,000 parts. What cannot be read, such as a lock or an open file, never looks repeated.
 - Token, cost and time budgets are checked before a call and again when it is recorded. One call, or several calls running at the same time, can go past them; the next call is stopped.
-- Token counts come from the provider's response. Streaming responses must be recorded once, with the final usage.
+- Token counts come from the provider's response. Record a streaming response once, with the final usage: `fuse.record_llm(...)` at its end, also inside a function with `@fuse.watch`.
+- `@fuse.watch` is for a function with one model call. If the function also calls another watched one, its own call is seen only at its end, by an answer with another usage. Through a `ThreadPoolExecutor` the two do not know of each other, and one call through both counts twice.
+- A fuse lives in the memory of one process. After a restart every budget begins again.
+- In a trace, cached tokens have to be part of the input tokens, as the conventions say. If an exporter leaves them out, Fuse notices it only for calls with more cached than other input tokens, and counts the rest too low.
 - A recording that does not say when calls began is replayed as if each had waited for the one before it. If some of them ran in parallel, the saving can come out too high.
 
 ## 🧰 The brillQ family

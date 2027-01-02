@@ -20,8 +20,16 @@ MOST_OBJECTS = 10_000  # read from the arguments or the result of one call; more
 NUMBERED = 5  # so many times max_no_progress for calls that differ in nothing but numbers
 # Pages, counters and times, and the random ids that are written in hexadecimal digits.
 NUMBER = re.compile(r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}|[0-9a-f]{8,}|[0-9]+", re.IGNORECASE)
-CONFIRMATION = re.compile(r"(?!.*\b(?:no|not|nothing|never|already|failed)\b)(?:[a-z']+ ){0,5}(?:ok|okay|done|true|success|successful|successfully|"
-                          r"added|created|deleted|inserted|removed|saved|sent|stored|updated|uploaded|written)|none|null|")
+# A short text confirms if it has a word that says the call went well and none that says it did not, nor a zero.
+WENT_WELL = ("ok|okay|done|true|success|successful|successfully|succeeded|accepted|added|affected|applied|approved|archived|assigned|booked|"
+             "canceled|cancelled|changed|closed|complete|completed|confirmed|copied|created|deleted|delivered|edited|finished|inserted|marked|"
+             "merged|modified|moved|posted|published|removed|renamed|replaced|saved|scheduled|sent|stored|submitted|updated|uploaded|written|wrote")
+DID_NOT = r"\b(?:no|not|none|nothing|never|already|failed|failure|error|errors|false|cannot|unable|unchanged|zero|\w+n['’]t)\b"
+ZERO = r"(?<![\w.:])0+(?![\w.:]*\w)"  # a number of its own, as in "0 rows", and not in 10:00 or 0.01 s
+DATABASE = "(?:insert 0|update|delete|merge|copy) [1-9][0-9]*"  # what PostgreSQL says to a write, with the number of rows
+CONFIRMATION = re.compile(rf"(?!.*(?:{DID_NOT}|{ZERO})).*\b(?:{WENT_WELL})\b.*|{DATABASE}|(?:http/\S+ )?204 no content|"
+                          "none|null|[1-9][0-9]?|[12][0-9][0-9]|", re.DOTALL)
+FAILURES = re.compile("errors?|fail(?:ed|ures?)|warnings?", re.IGNORECASE)  # a field that says so if it holds nothing
 _LETTERS = str.maketrans("0123456789abcdef", "ghijklmnopqrstuv")
 _unread = itertools.count()
 
@@ -39,9 +47,14 @@ def signatures(name: str, args: Any) -> tuple[str, str]:
     try:
         text = _canonical(args)
     except Exception:  # whatever an object of the caller does when it is read, it must not stop the tool
-        unread = f"{name}:{_unlike_any()}"
-        return unread, unread
+        return unknown(name)
     return f"{name}:{_hash(text)}", f"{name}:{_hash(NUMBER.sub('#', text))}"
+
+
+def unknown(name: str) -> tuple[str, str]:
+    """The same for a call whose arguments are not known or cannot be read: it repeats no other call."""
+    unread = f"{name}:{_unlike_any()}"
+    return unread, unread
 
 
 def digest(value: Any) -> str:
@@ -110,16 +123,36 @@ def arguments(func: Callable[..., Any], args: tuple[Any, ...], kwargs: dict[str,
 
 
 def confirms(result: Any) -> bool:
-    """Whether a result says no more than that the call was made: nothing, ``True``, "ok", "Email sent.",
-    ``{"success": true}``."""
+    """Whether a result says no more than that the call was made and went well. That is:
+
+    * nothing: ``None``, ``True``, an empty text, "null" or "none";
+    * a text of less than 100 characters with one of the words in ``WENT_WELL``, such as ok, done, success, sent or
+      saved, and without a word that says the opposite, such as no, not, already or failed, and without the number 0:
+      "Email sent.", "Query OK, 1 row affected (0.01 sec)", but not "0 rows updated"; also "204 No Content" and
+      "UPDATE 1", as PostgreSQL writes it;
+    * a whole number from 1 to 299, also as a text: a count of what was changed, or a status such as 204;
+    * a table of fields, also as JSON text, that is not empty and whose values are all confirmations, with nothing in a
+      field for errors: ``{"rows_affected": 1}``, ``{"success": true, "errors": []}``, but not ``{"failed": 3}``.
+
+    Everything else says something, also an empty list and an empty table: a search that finds nothing gives them."""
     if isinstance(result, dict):
-        return bool(result) and all(map(confirms, result.values()))
+        return bool(result) and all(_nothing(value) if FAILURES.fullmatch(str(name)) else confirms(value)
+                                    for name, value in result.items())
     if isinstance(result, str) and len(result) < 100:
-        if result.lstrip()[:1] == "{":
-            with contextlib.suppress(ValueError):
+        if result.lstrip()[:1] in ("{", "["):  # JSON, or what is left of it
+            try:
                 return confirms(json.loads(result))
+            except ValueError:
+                return False
         return CONFIRMATION.fullmatch(result.strip(" .!\t\r\n").lower()) is not None
-    return result is None or result is True
+    return result is None or result is True or (type(result) is int and 1 <= result <= 299)
+
+
+def _nothing(value: Any) -> bool:
+    """Whether a field for errors holds none."""
+    if isinstance(value, str):
+        return value.lower() in ("", "none", "null")
+    return value is None or (isinstance(value, (int, float, list, dict)) and not value)
 
 
 class Progress:

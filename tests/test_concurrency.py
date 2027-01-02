@@ -90,15 +90,24 @@ def test_totals_add_up_across_threads():
     assert report["usage"]["total_tokens"] == 1_600_000 and report["cost"] == pytest.approx(1.6)
 
 
-def test_a_repeated_attempt_counts_once():
+def test_an_attempt_without_an_answer_is_a_step():
     fuse = Fuse(Limits(max_steps=2))
-    for _ in range(5):
-        fuse.before_llm()  # each attempt failed before there was a response
-    fuse.record_llm(ANSWER)
+    fuse.before_llm()  # the request was sent and failed before there was a response
     fuse.before_llm()
     fuse.record_llm(ANSWER)
-    with pytest.raises(FuseTripped):
+    with pytest.raises(FuseTripped, match="model calls 2 reached the limit 2"):
         fuse.before_llm()
+    assert (fuse.steps, fuse.unmetered_calls, fuse.refused_calls, fuse.usage.total_tokens) == (2, 1, 1, 140)
+
+
+def test_calls_announced_together_cannot_pass_the_step_limit():
+    fuse = Fuse(Limits(max_steps=3))
+    with pytest.raises(FuseTripped, match="model calls 3 reached the limit 3"):
+        for _ in range(8):  # one thread announces a batch and sends it later
+            fuse.before_llm()
+    for _ in range(3):
+        fuse.record_llm(ANSWER)
+    assert (fuse.steps, fuse.unmetered_calls, fuse.refused_calls) == (3, 0, 1) and not fuse._open
 
 
 def test_async_functions_are_guarded_until_they_finish():
@@ -131,20 +140,18 @@ def test_async_functions_are_guarded_until_they_finish():
     asyncio.run(session())
 
 
-def test_cancelled_and_failed_calls_give_their_place_back():
-    fuse = Fuse(Limits(max_tool_calls=1, max_steps=1))
+def test_cancelled_and_failed_calls_count():
+    tools, models = Fuse(Limits(max_tool_calls=1)), Fuse(Limits(max_steps=2))
 
-    @fuse.tool
+    @tools.tool
     async def slow():
         await asyncio.sleep(10)
 
-    @fuse.watch
-    async def ask(fail):
-        if fail:
-            raise ConnectionError
-        return ANSWER
+    @models.watch
+    async def ask():
+        raise ConnectionError
 
-    @fuse.watch
+    @models.watch
     def broken():
         raise ConnectionError
 
@@ -154,16 +161,18 @@ def test_cancelled_and_failed_calls_give_their_place_back():
         task.cancel()
         with pytest.raises(asyncio.CancelledError):
             await task
-        assert fuse.tool_calls == 0
-        fuse.before_tool("slow", {})
+        assert (tools.tool_calls, tools.per_tool, tools.error_streak) == (1, {"slow": 1}, 1)
+        with pytest.raises(FuseTripped, match="tool calls 1 reached the limit 1"):
+            await slow()
         with pytest.raises(ConnectionError):
-            await asyncio.create_task(ask(True))
+            await asyncio.create_task(ask())
         with pytest.raises(ConnectionError):
             broken()
-        await ask(False)
+        with pytest.raises(FuseTripped, match="model calls 2 reached the limit 2"):
+            await ask()
 
     asyncio.run(session())
-    assert fuse.steps == 1
+    assert (models.steps, models.unmetered_calls, models.refused_calls) == (2, 2, 1) and not models._open and not tools._open
 
 
 def test_a_tool_whose_own_agent_trips_is_a_failed_call():
@@ -188,4 +197,5 @@ def test_a_tool_whose_own_agent_trips_is_a_failed_call():
 
     with pytest.raises(FuseTripped) as caught:
         member()
-    assert caught.value.trip.reason == "total_tokens" and team.tool_calls == 0
+    assert caught.value.trip.reason == "total_tokens" and caught.value.ran
+    assert (team.tool_calls, team.error_streak) == (1, 1) and not team._open  # stopped in the middle: it began, so it counts

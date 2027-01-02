@@ -123,6 +123,12 @@ LEGITIMATE = {
     "many files written": (("write_file", {"path": f"{word}.txt", "text": word}, "File written successfully.") for word in WORDS),
     "a check of many files": (("lint", {"path": f"src/{word}.py"}, "no problems") for word in WORDS),
     "numbered letters": (("send_email", {"customer": number}, "Email sent.") for number in count()),
+    "rows deleted one by one": (("delete_row", {"id": number}, "Deleted 1 row.") for number in count()),
+    "rows updated, each with a count": (("update_row", {"id": number, "paid": True}, {"rows_affected": 1}) for number in count()),
+    "rows inserted, as a database says it": (("sql", {"text": f"INSERT INTO sizes VALUES ({number})"}, "Query OK, 1 row affected (0.01 sec)")
+                                             for number in count()),
+    "requests answered with a status": (("delete", {"url": f"/orders/{number}"}, 204) for number in count()),
+    "requests that name no errors": (("book", {"seat": number}, {"success": True, "errors": []}) for number in count()),
     "numbered orders with few answers": (("get_state", {"order": number}, "sent out" if number % 7 else "open") for number in count()),
     "searches in other words": (("search", {"query": word}, []) for word in WORDS),
     "four retries before every success": retries(4),
@@ -178,6 +184,8 @@ LOOPS = {
     "a number deep inside": (each("search", "options", ({"paging": [{"offset": 10 * number}]} for number in count())), 21),
     "a number in a query": (each("sql", "text", (f"SELECT * FROM orders LIMIT 10 OFFSET {number}" for number in count()), "0 rows"), 21),
     "a number in an address": (each("fetch", "url", (f"https://example.com/list?page={number}" for number in count()), "404"), 21),
+    "a write that changes nothing": (each("update_row", "id", count(), "0 rows updated"), 21),
+    "a record that is never there": ((("get_row", {"id": number}, {}) for number in count()), 21),
     "a counter that stands still every second time": (each("search", "attempt", (number // 2 for number in count())), 41),
     "two counters in turn": (rows(each("a", "n", count()), each("b", "n", count())), 22),
     # Errors: five in a row. In between, what is known does not make them pass.

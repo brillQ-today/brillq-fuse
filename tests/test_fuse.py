@@ -211,7 +211,7 @@ def test_replay_cli_jsonl(tmp_path, capsys):
     out = capsys.readouterr().out
     assert "would stop the run at event 10: 4 calls in a row brought nothing new: search." in out
     assert "Potential saving: 2 model calls, 1 tool call, 2,200 tokens" in out
-    assert main(["replay", str(path), "--max-no-progress", "0"]) == 0
+    assert main(["replay", str(path), "--max-no-progress", "none"]) == 0
 
 
 def test_replay_otlp_trace(tmp_path, capsys):

@@ -41,7 +41,7 @@ With 95% confidence intervals (Wilson; for tokens a ratio estimate over runs).
 | – tau2-bench, recorded | 25.8% [20.4, 31.2] | 31.5% [26.3, 36.7] | 8.5% [5.0, 11.9] | 20.7% [15.7, 25.7] | 1,040 |
 | – AgentDojo, estimated | 5.5% [0.0, 11.6] | 6.3% [0.0, 13.3] | 2.7% [0.0, 6.1] | 2.2% [0.1, 4.2] | 425 |
 
-- Fuse stops about as many successful runs as three equal calls in a row, and nearly twice as many failed ones. Most loops are not one call again and again: in the half that was read, 95 of 114 were two to four calls that took turns.
+- Fuse stops about as many successful runs as three equal calls in a row, and nearly twice as many failed ones. Most loops are not one call again and again: in 126 of the 153 runs that were stopped because nothing new came, the row held two to six different calls.
 - A step limit chosen with hindsight comes close. Fuse needs no such choice, and more of the tokens of failed runs come after its stop.
 
 Loops marked by people. There are 19 such runs in TRAIL and 2 in MAST, too few to tell the four ways apart.
@@ -67,14 +67,14 @@ With Pydantic AI a program usually starts another run for every message of a cus
 | Failed runs stopped | 6.5% [5.5, 7.7] | 10.5% [9.1, 11.9] | 1.6% [1.1, 2.3] | 2.4% [1.8, 3.2] | 5.1% [4.2, 6.2] |
 | Tokens of failed runs after the stop, tau2-bench | 25.8% [20.4, 31.2] | 31.5% [26.3, 36.7] | 11.9% [8.0, 15.9] | 19.0% [13.5, 24.6] | 23.6% [18.1, 29.1] |
 
-- **The two find much the same loops, and differ in how soon they stop.** In the half that was read, `DetectLoops` stops 114 of the 124 runs that Fuse stops, and 105 more. It acts on the third equal call, Fuse on the fifth. So it stops more failed runs, and three times as many successful ones. With `max_no_progress=2` Fuse acts on the third equal call too, and stops 10.6% [9.3, 12.1] of the failed and 3.7% [3.0, 4.5] of the successful runs.
+- **The two find much the same loops, and differ in how soon they stop.** `DetectLoops` stops 152 of the 160 runs that Fuse stops, and 151 more. It acts on the third equal call, Fuse on the fifth. So it stops more failed runs, and nearly three times as many successful ones. With `max_no_progress=2` Fuse acts on the third equal call too, and stops 10.6% [9.3, 12.1] of the failed and 3.7% [3.0, 4.5] of the successful runs.
 - **Fuse has an advantage here.** Its limits were chosen on the other half of the same collections, those of `DetectLoops` were not.
 
 ## Where the stops come from
 
 142 of the 160 stops in the first table are two small models at the phone company of tau2-bench. All other runs together: 3 of 2,336 successful ones and 15 of 1,574 failed ones.
 
-- **gpt-4.1-mini:** 17.6% [11.8, 25.5] of its successful runs there are stopped and 53.5% [45.7, 61.1] of its failed ones. In one failed run it asked for the same customer, line and device in turn, 26 times over. Fuse stops it before 73 of its 94 model calls.
+- **gpt-4.1-mini:** 17.6% [11.8, 25.5] of its successful runs there are stopped and 53.5% [45.7, 61.1] of its failed ones. In one failed run, from the half that was read, it asked for the same customer, line and device in turn, 26 times over. Fuse stops it before 73 of its 94 model calls.
 - **o4-mini:** 10.7% [6.3, 17.4] of its successful runs and 15.6% [10.7, 22.1] of its failed ones. It reads the same record again while it talks with the customer, whether the run goes well or not. Here a repeat says almost nothing about the outcome.
 
 All 24 successful runs that were stopped in the half that was read had really repeated themselves and then found their way. One searched for the same flight six times, found none each time, and then handed the customer over to a person, which was right.
@@ -84,7 +84,7 @@ A higher limit stops fewer runs of both kinds: with `max_no_progress=8` 0.7% [0.
 ## What Fuse misses
 
 - **Most failed runs do not loop.** 1,438 of the 1,885 never make the same call twice, and 1,762 are not stopped. Fuse limits waste, it does not find wrong answers.
-- **The same question in other words.** 17 of the 19 marked runs of TRAIL are not stopped. In 13 of them no call was ever made twice with the same arguments. In the half that was read, one agent put the same search in four wordings. Another called `page_down` with `{"page_down": ""}` and then with `{"page_down": {}}`: the same mistake to a person, two different calls to Fuse.
+- **The same question in other words.** 17 of the 19 marked runs of TRAIL are not stopped. In 13 of them no call was ever made twice with the same arguments. In the half that was read, one agent put the same search in one wording after another. Another called `page_down` with `{"page_down": ""}` and then with `{"page_down": {}}`: the same mistake to a person, two different calls to Fuse.
 
 ## Limits
 
@@ -105,4 +105,4 @@ python validation/run.py          # downloads 70 MB, takes about two minutes, wr
 python validation/run.py --check  # exit code 1 if the figures differ from results.json
 ```
 
-`--cases FILE` writes what happened in every run, with its calls and the reason of the stop. Without the packages of `requirements.txt`, `--check` leaves `DetectLoops` out and says so.
+Every figure that was measured stands in `results.json`, or is a sum of figures there, and a test compares this page with it. `--cases FILE` writes what happened in every run, with its calls and the reason of the stop. Without the packages of `requirements.txt`, `--check` leaves `DetectLoops` out and says so.

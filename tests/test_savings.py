@@ -59,7 +59,7 @@ def test_what_is_under_way_at_the_trip_is_not_spent_after_it():
     before = fuse.before_tool("a")
     within = fuse.before_tool("b")  # no room: this one trips the fuse, which only watches
     fuse.after_tool(before)
-    assert fuse.report()["after_trip"] == NOTHING
+    assert fuse.report()["after_trip"] == {**NOTHING, "tool_calls": 1}  # the second one alone, from its beginning on
     fuse.after_tool(within)
     assert fuse.tool_calls == 2 and fuse.report()["after_trip"] == {**NOTHING, "tool_calls": 1}
 
@@ -138,7 +138,7 @@ Reports of child fuses left out, because their team's report holds what they spe
     assert main(["savings", "-", "--json", "--report", str(tmp_path / "r.html")]) == 0
     assert json.loads(capsys.readouterr().out) == json.loads(json.dumps(sum_reports(reports())))
     page = (tmp_path / "r.html").read_text(encoding="utf-8")
-    for words in ("1 of 2 watched runs tripped and cost 0.03 after that.", "never added together", "3 refused", "4 calls refused:", "no trip", "run/a"):
+    for words in ("1 of 2 watched runs tripped and cost 0.0308 after that.", "never added together", "3 refused", "4 calls refused:", "no trip", "run/a"):
         assert words in page
     assert main(["savings", str(path), "--report", str(tmp_path / "r.svg")]) == 0
     xml.dom.minidom.parse(str(tmp_path / "r.svg"))

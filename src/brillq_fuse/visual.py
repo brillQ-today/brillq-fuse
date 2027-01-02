@@ -22,7 +22,8 @@ TWO_KINDS = ("These are two kinds of runs, and their figures are never added tog
 
 
 def _money(value: float) -> str:
-    return f"{value:,.2f}" if value >= 0.01 or not value else f"{value:.4f}"
+    """Two digits after the point from 1 on. Below it four, unless two say the same: 0.0126 is not 0.01."""
+    return f"{value:,.2f}" if value >= 1 or round(value, 2) == round(value, 4) else f"{value:.4f}"
 
 
 def _count(value: float) -> str:

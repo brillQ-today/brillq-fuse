@@ -416,7 +416,17 @@
      "max_error_streak=3": {"hits": 131, "n": 1785, "percent": 7.3, "interval": [6.2, 8.6]},
      "max_error_streak=4": {"hits": 112, "n": 1785, "percent": 6.3, "interval": [5.2, 7.5]},
      "max_error_streak=8": {"hits": 94, "n": 1785, "percent": 5.3, "interval": [4.3, 6.4]}
-    }
+    },
+    "failed runs that never make the same call twice": {"hits": 1411, "n": 1785, "percent": 79.0, "interval": [77.1, 80.9]},
+    "runs stopped by a row of calls that brought nothing new, by the number of different calls in it": {"1": 21, "2": 52, "3": 33, "4": 8},
+    "runs stopped by the fuse and by DetectLoops": {"by both": 114, "by the fuse alone": 10, "by DetectLoops alone": 105}
+   },
+   "all five sources, together": {
+    "runs stopped by the rule for calls that differ only in numbers": {"hits": 0, "n": 4206, "percent": 0.0, "interval": [0.0, 0.1]}
+   },
+   "runs that README.md tells of": {
+    "a failed run that asks for the same customer, line and device in turn": {"model calls": 94, "model calls after the stop": 73, "times its most repeated calls were made": [27, 27, 26]},
+    "a successful run that searches for the same flight again and again": {"model calls": 18, "model calls after the stop": 6, "times its most repeated calls were made": [6, 2, 1]}
    }
   },
   "published": {
@@ -828,7 +838,13 @@
      "max_error_streak=3": {"hits": 159, "n": 1885, "percent": 8.4, "interval": [7.3, 9.8]},
      "max_error_streak=4": {"hits": 135, "n": 1885, "percent": 7.2, "interval": [6.1, 8.4]},
      "max_error_streak=8": {"hits": 117, "n": 1885, "percent": 6.2, "interval": [5.2, 7.4]}
-    }
+    },
+    "failed runs that never make the same call twice": {"hits": 1438, "n": 1885, "percent": 76.3, "interval": [74.3, 78.2]},
+    "runs stopped by a row of calls that brought nothing new, by the number of different calls in it": {"1": 27, "2": 61, "3": 49, "4": 13, "5": 2, "6": 1},
+    "runs stopped by the fuse and by DetectLoops": {"by both": 152, "by the fuse alone": 8, "by DetectLoops alone": 151}
+   },
+   "all five sources, together": {
+    "runs stopped by the rule for calls that differ only in numbers": {"hits": 0, "n": 4554, "percent": 0.0, "interval": [0.0, 0.1]}
    }
   }
  }

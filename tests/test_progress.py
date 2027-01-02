@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import dataclasses
 import datetime
 import decimal
@@ -200,8 +201,15 @@ def test_calls_that_differ_in_more_than_numbers(one, other):
     assert signatures("t", one)[1] != signatures("t", other)[1]
 
 
-@pytest.mark.parametrize("result", [None, True, "", "ok", "OK.", "Done!", "null", "success", "Email sent.", "The file has been saved.", "File written successfully",
-                                    "row inserted", {"success": True}, {"status": "ok", "error": None}, '{"ok": true}', '{"message": "Order created"}'])
+@pytest.mark.parametrize("result", [None, True, "", "ok", "OK.", "Done!", "null", "none", "success", "Email sent.", "The file has been saved.",
+                                    "File written successfully", "row inserted", {"success": True}, {"status": "ok", "error": None}, '{"ok": true}',
+                                    '{"message": "Order created"}', "Deleted 1 row.", "5 rows updated", "1 row affected", "Rows affected: 12",
+                                    "sent to the printer", "Saved to /tmp/out.txt", " Saved! ", 1, 204, 299, "204", {"rows_affected": 1}, {"status": 204},
+                                    '{"deleted": 3}', {"result": {"ok": True, "message": "Inserted 3 records into orders"}},
+                                    "Query OK, 1 row affected (0.01 sec)", "Query OK, 2 rows affected (0.00 sec)", "UPDATE 1", "INSERT 0 1", "DELETE 20",
+                                    "204 No Content", "HTTP/1.1 204 No Content", "201 Created", "Marked as read", "Order cancelled",
+                                    "Wrote 120 bytes to a.txt", "Saved at 10:00", "Saved version 1.0", {"success": True, "errors": []},
+                                    {"deleted": 1, "failed": 0, "error": False, "warnings": None}, {"ok": True, "error": "None"}, '{"ok": true, "error": ""}'])
 def test_a_plain_confirmation(result):
     assert confirms(result)
     assert until_it_trips(Fuse(), (("write", {"row": number}, result) for number in range(60))) == (60, None)
@@ -209,7 +217,13 @@ def test_a_plain_confirmation(result):
 
 
 @pytest.mark.parametrize("result", [False, 0, [], {}, "pending", "no results", "not sent", "nothing was saved", "already done", "failed: not found", "never created",
-                                    "5 rows updated", "ok " * 60, "none found", {"ok": True, "rows": 0}, '{"rows": []}', '{"ok": tr', ["ok"], "sent to the printer"])
+                                    "ok " * 60, "none found", {"ok": True, "rows": 0}, '{"rows": []}', '{"ok": tr', ["ok"], '["ok"]', "{saved}", "[]", "{}",
+                                    "0 rows updated", "Deleted 0 rows.", "rows updated: 0", "zero rows deleted", "none deleted", "already deleted",
+                                    "couldn't be saved", "couldn\u2019t be saved", "cannot be sent", "unable to send", "write failed", "save failure",
+                                    "error: it was saved twice", "saved: false", "unsuccessful", "3 errors, 0 saved", {"success": True, "items": []},
+                                    "Query OK, 0 rows affected (0.00 sec)", "UPDATE 0", "INSERT 0 0", "No Content", "saved before, unchanged",
+                                    {"success": True, "errors": ["a"]}, {"failed": 3}, {"saved": 2, "errors": 1}, {"ok": True, "error": "denied"},
+                                    300, 404, "404", "0", 1000, -1, "-1", 1.0, "1.5", 10**30, b"ok", ("ok",), "available"])
 def test_an_answer_that_says_something(result):
     assert not confirms(result)
     assert until_it_trips(Fuse(), (("find", {"row": number}, result) for number in range(60)))[0] == 21
@@ -223,17 +237,13 @@ def test_another_result_of_the_same_call_is_progress():
 
 
 def test_calls_made_at_the_same_time_do_not_repeat_each_other():
-    fuse = Fuse()
-    for _ in range(4):  # the second look at the same thing, in every round by ten agents at once
-        calls = [fuse.before_tool("read", {"path": "plan.md"}) for _ in range(10)]
-        for call in calls:
-            try:
+    fuse, ended = Fuse(), 0
+    while not fuse.tripped:  # the second look at the same thing, in every round by ten agents at once
+        for call in [fuse.before_tool("read", {"path": "plan.md"}) for _ in range(10)]:
+            with contextlib.suppress(FuseTripped):
+                ended += not fuse.tripped
                 fuse.after_tool(call, result="the plan")
-            except FuseTripped:
-                break
-        if fuse.tripped:
-            break
-    assert fuse.tool_calls == 10 + 4  # in the first round nobody could know it, in the second everybody did
+    assert ended == 10 + 4 and fuse.tool_calls == 20  # in the first round nobody could know it, in the second everybody did
     numbered = Fuse()
     for call in [numbered.before_tool("page", {"number": number}) for number in range(60)]:
         numbered.after_tool(call, result=[])

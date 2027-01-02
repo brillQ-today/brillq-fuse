@@ -235,7 +235,7 @@ def test_traces():
     event = load_events(trace(tool))[0]
     assert event.args == {"q": ["z", 1]} and event.error == "timeout" and not event.has_result
     plain = load_events(trace(span("execute_tool", 0, 1, tool__call__arguments="{x"), span("execute_tool", 1, 2)))
-    assert [e.args for e in plain] == ["{x", {"_span": "1"}]
+    assert [(e.args, e.has_args) for e in plain] == [("{x", True), (None, False)]
     assert len(load_events(trace(chat(0, 1)) + "\n" + trace(chat(2, 3)) + "\n")) == 2
     assert load_events(trace()) == []
 
@@ -253,6 +253,6 @@ def test_command_line(tmp_path, capsys, monkeypatch):
     assert "--max-cost needs --prices" in capsys.readouterr().err
     monkeypatch.setattr("sys.stdin", io.TextIOWrapper(io.BytesIO(jsonl(call).encode()), encoding="cp1250"))
     assert main(["replay", "-"]) == 0
-    run.write_text('{"foo": 1}', encoding="utf-8")
+    run.write_text("\n", encoding="utf-8")
     assert main(["replay", str(run)]) == 2
     assert "no model or tool calls recognised" in capsys.readouterr().err

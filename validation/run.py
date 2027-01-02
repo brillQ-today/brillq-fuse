@@ -314,19 +314,29 @@ def for_each_message(stop: Callable[[list[Event]], dict[str, int] | None], event
     return None
 
 
-def most_repeated(attempts: list[list[Event]]) -> int:
-    """How often the most repeated call was made with the same arguments in one attempt."""
-    return max((many for events in attempts
-                for many in Counter(signature(event.name, event.args) for event in events if event.type == "tool").values()), default=0)
+def most_repeated(attempts: list[list[Event]]) -> list[int]:
+    """How often the most repeated calls were made with the same arguments in one attempt: the three highest numbers."""
+    return sorted((many for events in attempts
+                   for many in Counter(signature(event.name, event.args) for event in events if event.type == "tool").values()), reverse=True)[:3]
+
+
+def different_calls(events: list[Event], stopped_at: int, calls: list[str]) -> int:
+    """How many different calls there are in the row that brought nothing new. ``calls`` are its tools."""
+    row = [event for event in events[:stopped_at + 1] if event.type == "tool" and event.error is None][-len(calls):]
+    assert [event.name for event in row] == calls
+    return len({signature(event.name, event.args) for event in row})
 
 
 def measure_attempt(events: list[Event]) -> dict[str, Any]:
     """What comes after the stop, for the fuse and for the others."""
     found = replay(events, DEFAULT)
     tools = [event for event in events if event.type == "tool"]
+    in_a_row = found.trip["detail"].get("calls") if found.trip else None
     return {
         "all": work(events),
         "trip": found.trip and found.trip["reason"], "message": found.trip and found.trip["message"], "stopped at": found.stopped_at,
+        "different calls": in_a_row and different_calls(events, found.stopped_at, in_a_row),
+        "only numbers": bool(found.trip) and "only in numbers" in found.trip["message"],
         "fuse": by_fuse(events), "three in a row": by_three_in_a_row(events), "DetectLoops": by_detect_loops(events),
         "fuse, for each message": for_each_message(by_fuse, events),
         "DetectLoops, for each message": for_each_message(by_detect_loops, events),
@@ -410,6 +420,12 @@ def other_limits(rows: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
     return {name: share(sum(any(attempt["other limits"][name] for attempt in row["attempts"]) for row in rows), len(rows)) for name in OTHER_LIMITS}
 
 
+EXAMPLES = {  # both are in the half that was read
+    "a failed run that asks for the same customer, line and device in turn":
+        "gpt-4.1-mini-2025-04-14/telecom/[mms_issue]bad_network_preference|bad_wifi_calling|break_app_sms_permission|data_mode_off|"
+        "unseat_sim_card|user_abroad_roaming_enabled_off[PERSONA:Hard]/1",
+    "a successful run that searches for the same flight again and again": "o4-mini-2025-04-16/airline/13/2",
+}
 WAYS = ("fuse", "three in a row", "DetectLoops", "50 model calls", "step limit")  # 50 is the default of UsageLimits in Pydantic AI
 FOR_EACH_MESSAGE = ("fuse, for each message", "DetectLoops, for each message")
 
@@ -447,7 +463,7 @@ def with_labels(rows: list[dict[str, Any]]) -> dict[str, Any]:
         "tokens are estimated": any(row["estimated"] for row in rows),
         "the step limit, in model calls": limit,
         "missed runs with a loop, by the times their most repeated call was made":
-            dict(sorted(Counter(str(row["most repeated"]) for row in loops if after_stop(row, "fuse") is None).items())),
+            dict(sorted(Counter(str(max(row["most repeated"], default=0)) for row in loops if after_stop(row, "fuse") is None).items())),
         "reasons, runs with a loop": reasons(loops), "reasons, other runs": reasons(others),
     }
 
@@ -461,7 +477,25 @@ def figures(rows: list[dict[str, Any]]) -> dict[str, Any]:
         title: {way: share(*(sum(out[name][title][way].get(key, 0) for name in WITH_OUTCOME) for key in ("hits", "n")))
                 for way in out[WITH_OUTCOME[0]][title]}
         for title in [f"{part} runs stopped{more}" for more in ("", ", other limits") for part in ("successful", "failed")]}
-    return out
+    judged = [row for row in rows if row["success"] is not None]
+    failed = [row for row in judged if row["success"] is False]
+    fuse, other = ([after_stop(row, way) is not None for row in judged] for way in ("fuse", "DetectLoops"))
+    first = [next(attempt for attempt in row["attempts"] if attempt["trip"]) for row, stopped in zip(judged, fuse, strict=True) if stopped]
+    out["the three sources with an outcome, together"] |= {
+        "failed runs that never make the same call twice": share(sum(max(row["most repeated"], default=0) < 2 for row in failed), len(failed)),
+        "runs stopped by a row of calls that brought nothing new, by the number of different calls in it":
+            dict(sorted(Counter(str(attempt["different calls"]) for attempt in first if attempt["trip"] == "no_progress").items())),
+        "runs stopped by the fuse and by DetectLoops": {
+            title: sum(pair == (mine, theirs) for pair in zip(fuse, other, strict=True))
+            for title, mine, theirs in (("by both", True, True), ("by the fuse alone", True, False), ("by DetectLoops alone", False, True))},
+    }
+    out["all five sources, together"] = {"runs stopped by the rule for calls that differ only in numbers":
+                                         share(sum(attempt["only numbers"] for row in rows for attempt in row["attempts"]), len(rows))}
+    examples = {title: {"model calls": sum(attempt["all"]["model_calls"] for attempt in row["attempts"]),
+                        "model calls after the stop": (after_stop(row, "fuse") or {}).get("model_calls"),
+                        "times its most repeated calls were made": row["most repeated"]}
+                for title, name in EXAMPLES.items() for row in rows if row["name"] == name}
+    return out | ({"runs that README.md tells of": examples} if examples else {})
 
 
 def measure(directory: Path, jobs: int, cases_file: str | None) -> dict[str, Any]:

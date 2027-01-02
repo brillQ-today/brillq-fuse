@@ -21,6 +21,7 @@
 </p>
 
 <p align="center">
+  <a href="https://brillq.today"><b>brillq.today</b></a> ·
   <a href="#-quick-start">Quick start</a> ·
   <a href="#-every-result-is-a-picture">Pictures and reports</a> ·
   <a href="#-side-by-side">Side by side</a> ·
@@ -334,7 +335,7 @@ Guarded (the fuse stops the run): 1 of 4 runs tripped (no_progress 1).
 
 ## 🧰 The brillQ family
 
-Ten small tools for people who build with AI agents. Each works on its own, has no dependencies and shows its result as a picture.
+Ten small tools by [brillQ](https://brillq.today) for people who build with AI agents. Each works on its own, has no dependencies and shows its result as a picture.
 
 | | |
 |---|---|

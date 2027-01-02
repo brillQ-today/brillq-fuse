@@ -1,0 +1,18 @@
+{"type": "llm", "model": "model-a", "usage": {"input_tokens": 1000, "output_tokens": 100}}
+{"type": "tool", "name": "search", "args": {"query": "return policy for opened items"}, "result": "3 pages found: Returns, Shipping, Contact"}
+{"type": "llm", "model": "model-a", "usage": {"input_tokens": 1000, "output_tokens": 100}}
+{"type": "tool", "name": "search", "args": {"query": "return policy for opened items"}, "result": "3 pages found: Returns, Shipping, Contact"}
+{"type": "llm", "model": "model-a", "usage": {"input_tokens": 1000, "output_tokens": 100}}
+{"type": "tool", "name": "search", "args": {"query": "return policy for opened items"}, "result": "3 pages found: Returns, Shipping, Contact"}
+{"type": "llm", "model": "model-a", "usage": {"input_tokens": 1000, "output_tokens": 100}}
+{"type": "tool", "name": "search", "args": {"query": "return policy for opened items"}, "result": "3 pages found: Returns, Shipping, Contact"}
+{"type": "llm", "model": "model-a", "usage": {"input_tokens": 1000, "output_tokens": 100}}
+{"type": "tool", "name": "search", "args": {"query": "return policy for opened items"}, "result": "3 pages found: Returns, Shipping, Contact"}
+{"type": "llm", "model": "model-a", "usage": {"input_tokens": 1000, "output_tokens": 100}}
+{"type": "tool", "name": "search", "args": {"query": "return policy for opened items"}, "result": "3 pages found: Returns, Shipping, Contact"}
+{"type": "llm", "model": "model-a", "usage": {"input_tokens": 1000, "output_tokens": 100}}
+{"type": "tool", "name": "search", "args": {"query": "return policy for opened items"}, "result": "3 pages found: Returns, Shipping, Contact"}
+{"type": "llm", "model": "model-a", "usage": {"input_tokens": 1000, "output_tokens": 100}}
+{"type": "tool", "name": "search", "args": {"query": "return policy for opened items"}, "result": "3 pages found: Returns, Shipping, Contact"}
+{"type": "llm", "model": "model-a", "usage": {"input_tokens": 1000, "output_tokens": 100}}
+{"type": "tool", "name": "search", "args": {"query": "return policy for opened items"}, "result": "3 pages found: Returns, Shipping, Contact"}

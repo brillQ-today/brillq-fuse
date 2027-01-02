@@ -231,6 +231,8 @@ brillq-fuse replay run.jsonl --max-cost 1.5 --prices prices.json
 brillq-fuse replay trace.json --max-error-streak 3 --json   # OTLP JSON trace
 ```
 
+For the run in [`examples/looping-run.jsonl`](examples/looping-run.jsonl) and the prices in [`examples/prices.json`](examples/prices.json) the first command prints:
+
 ```text
 A replay of 18 events. The fuse would stop the run at event 10: 4 calls in a row brought nothing new: search.
 Spent with the fuse: 5 model calls, 5 tool calls, 5,500 tokens, cost 0.0070.
@@ -262,15 +264,15 @@ with open("reports.jsonl", "a") as file:
 brillq-fuse savings reports.jsonl --report savings.html
 ```
 
-With ten made-up runs it prints:
+For the ten made-up runs in [`examples/reports.jsonl`](examples/reports.jsonl) it prints:
 
 ```text
 10 runs. Costs are in the currency of your price list.
 Watched (the fuse takes notes, the run goes on): 2 of 6 runs tripped (no_progress 2).
-  Spent after the trip, measured: 42 model calls, 42 tool calls, 640,500 tokens, cost 2.0475.
-  Spent in all watched runs: 98 model calls, 98 tool calls, 1,036,900 tokens, cost 3.4047.
+  Spent after the trip, measured: 32 model calls, 32 tool calls, 631,962 tokens, cost 1.9722.
+  Spent in all watched runs: 90 model calls, 90 tool calls, 1,001,933 tokens, cost 3.2138.
 Guarded (the fuse stops the run): 1 of 4 runs tripped (no_progress 1).
-  Spent in the runs that tripped: 5 model calls, 5 tool calls, 24,250 tokens, cost 0.0877.
+  Spent in the runs that tripped: 11 model calls, 11 tool calls, 73,704 tokens, cost 0.2476.
   Calls refused: 1. What they would have cost is not known.
 ```
 

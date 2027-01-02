@@ -12,7 +12,7 @@ from typing import Any
 
 from . import __version__
 from ._console import echo, report_option, run_cli, save_report
-from .fuse import Limits, Prices
+from .fuse import Limits, Prices, counted
 from .replay import load_events, replay
 from .savings import load_reports, sum_reports
 
@@ -90,12 +90,12 @@ def _replay(args: argparse.Namespace) -> int:
     used = result.used
     spent = _calls(used["steps"], used["tool_calls"], used["usage"]["total_tokens"], used["cost"])
     if result.stopped_at is None or result.trip is None:
-        echo(f"{result.events} events: {spent}.")
+        echo(f"{counted(result.events, 'event')}: {spent}.")
         echo("The run stays within every limit.")
     else:
         saved = result.saved
         after = "" if result.stopped_after is None else f", after {result.stopped_after:,.1f} s"
-        echo(f"A replay of {result.events} events. The fuse would stop the run at event {result.stopped_at + 1}{after}: "
+        echo(f"A replay of {counted(result.events, 'event')}. The fuse would stop the run at event {result.stopped_at + 1}{after}: "
              f"{result.trip['message'].removeprefix('run: ')}.")
         echo(f"Spent with the fuse: {spent}.")
         if result.under_way:
@@ -122,7 +122,7 @@ def _savings(args: argparse.Namespace) -> int:
     if args.json:
         echo(json.dumps(sums, indent=2))
         return 0
-    echo(f"{watched['runs'] + guarded['runs']} runs. Costs are in the currency of your price list.")
+    echo(f"{counted(watched['runs'] + guarded['runs'], 'run')}. Costs are in the currency of your price list.")
     if watched["runs"]:
         echo(f"Watched (the fuse takes notes, the run goes on): {watched['tripped']} of {watched['runs']} runs tripped{_reasons(watched)}.")
         echo(f"  Spent after the trip, measured: {_spent(watched['spent_after_trip'])}.")
@@ -145,7 +145,7 @@ def _spent(amounts: Mapping[str, float]) -> str:
 
 
 def _calls(models: float, tools: float, tokens: float, cost: float) -> str:
-    return f"{models} model calls, {tools} tool calls, {tokens:,} tokens, cost {cost:.4f}"
+    return f"{counted(models, 'model call')}, {counted(tools, 'tool call')}, {counted(f'{tokens:,}', 'token')}, cost {cost:.4f}"
 
 
 def _reasons(group: Mapping[str, Any]) -> str:

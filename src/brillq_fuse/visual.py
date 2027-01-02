@@ -7,7 +7,7 @@ from itertools import accumulate
 from typing import Any
 
 from ._stage import Stage, cell, grid, page, section
-from .fuse import Prices
+from .fuse import Prices, counted
 from .replay import Event, ReplayResult, moments
 
 MEANING = ("This is a replay. The recorded run went on to its end, and all of it was spent. The saving is a potential one: what "
@@ -39,7 +39,7 @@ def _share(part: float, whole: float) -> str:
 
 
 def _calls(count: int) -> str:
-    return f"{count:,} call{'' if count == 1 else 's'}"
+    return counted(f"{count:,}", "call")
 
 
 def _spent(event: Event, prices: Prices | None) -> float:
@@ -73,7 +73,7 @@ def draw(result: ReplayResult, events: Sequence[Event], prices: Prices | None = 
     what = "tokens" if prices is None else "cost"
     if result.stopped_at is None:
         marked = "within every limit"
-        verdict = f"All {result.events} events stay {marked}."
+        verdict = f"{'The only event stays' if result.events == 1 else f'All {result.events} events stay'} {marked}."
     else:
         marked = f"{_share(saved, whole)} of the {what}" if saved else _calls(len(avoided)) if avoided else "nothing"
         verdict = f"A stop at event {result.stopped_at + 1} of {result.events} would save {marked}."
@@ -189,7 +189,7 @@ def report(result: ReplayResult, events: Sequence[Event], prices: Prices | None 
                  ("Tool calls with the fuse", f"{used['tool_calls']:,} of {len(events) - models:,}"),
                  ("Tokens with the fuse", f"{used['usage']['total_tokens']:,} of {tokens:,.0f}"),
                  ("Cost with the fuse", f"{_money(used['cost'])} of {_money(spent)}" if prices else "no prices given"),
-                 ("Potential saving", f"{saved['total_tokens']:,} tokens")]
+                 ("Potential saving", counted(f"{saved['total_tokens']:,}", "token"))]
         if saved["seconds"]:
             facts.append(("Time after the stop", f"{saved['seconds']:,.1f} s"))
     rows, total, hidden, shown = [], 0.0, 0, 0
@@ -202,7 +202,7 @@ def report(result: ReplayResult, events: Sequence[Event], prices: Prices | None 
         if index in avoided and shown > 5:
             hidden += 1
             continue
-        detail = f"{event.usage.total_tokens:,} tokens" if event.usage is not None else str(event.error or event.result or "")[:160]
+        detail = counted(f"{event.usage.total_tokens:,}", "token") if event.usage is not None else str(event.error or event.result or "")[:160]
         state = (cell("would not begin", "soft") if index in avoided else cell("trips the fuse", "bad") if index == result.stopped_at
                  else cell("under way at the stop, counts as spent", "warn") if index in under_way
                  else cell("failed", "warn") if event.error else cell("runs", "good"))
@@ -246,7 +246,7 @@ def draw_savings(sums: Mapping[str, Any], reports: Sequence[Mapping[str, Any]]) 
         verdict = f"The fuse {marked} guarded runs."
     else:
         marked = "no trip"
-        verdict = f"There was {marked} in {watched['runs'] + guarded['runs']} runs."
+        verdict = f"There was {marked} in {counted(watched['runs'] + guarded['runs'], 'run')}."
     stage = Stage(1200, 640, f"brillQ Fuse: {verdict}", "Reports of many runs in two kinds that are not added together: watched runs "
                   "with what they spent after the trip, and guarded runs with the calls that the fuse refused.")
     top = stage.heading("Fuse", verdict, marked, "Measured in the runs, not estimated."

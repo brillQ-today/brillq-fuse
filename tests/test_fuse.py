@@ -210,7 +210,7 @@ def test_replay_cli_jsonl(tmp_path, capsys):
     assert main(["replay", str(path), "--prices", str(prices)]) == 1
     out = capsys.readouterr().out
     assert "would stop the run at event 10: 4 calls in a row brought nothing new: search." in out
-    assert "Potential saving: 2 model calls, 1 tool calls, 2,200 tokens" in out
+    assert "Potential saving: 2 model calls, 1 tool call, 2,200 tokens" in out
     assert main(["replay", str(path), "--max-no-progress", "0"]) == 0
 
 
@@ -235,3 +235,16 @@ def test_replay_otlp_trace(tmp_path, capsys):
     assert main(["replay", str(path), "--max-error-streak", "3", "--json"]) == 1
     data = json.loads(capsys.readouterr().out)
     assert data["trip"]["reason"] == "error_streak" and data["used"]["usage"]["input_tokens"] == 5000
+
+
+def test_one_thing_is_told_as_one(tmp_path, capsys):
+    fuse = Fuse(Limits(max_total_tokens=1, max_steps=1, max_tool_calls=1, max_seconds=1), clock=FakeClock())
+    assert fuse.budget_note() == "Remaining budget for this task: 1 token, 1 second, 1 model call, 1 tool call. Plan to finish within it."
+    once = Fuse(Limits(max_calls_per_tool={"pay": 1}))
+    once.after_tool(once.before_tool("pay"), result="paid")
+    with pytest.raises(FuseTripped, match=r"pay would run more than once$"):
+        once.before_tool("pay")
+    path = tmp_path / "run.jsonl"
+    path.write_text('{"type": "llm", "model": "m", "usage": {"input_tokens": 1, "output_tokens": 0}}\n', encoding="utf-8")
+    assert main(["replay", str(path)]) == 0
+    assert capsys.readouterr().out.startswith("1 event: 1 model call, 0 tool calls, 1 token, cost 0.0000.")

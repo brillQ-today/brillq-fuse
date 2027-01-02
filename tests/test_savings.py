@@ -152,7 +152,7 @@ def test_the_command_says_what_was_spent_although_the_fuse_had_tripped(tmp_path,
     (tmp_path / "r.jsonl").write_text(json.dumps(fuse.report()), encoding="utf-8")
     assert main(["savings", str(tmp_path / "r.jsonl")]) == 0
     said = capsys.readouterr().out
-    assert "Spent after the trip all the same: 1 model calls, 0 tool calls, 10 tokens, cost 0.0000. A call that is only recorded" in said
+    assert "Spent after the trip all the same: 1 model call, 0 tool calls, 10 tokens, cost 0.0000. A call that is only recorded" in said
     assert "Watched" not in said
     (tmp_path / "r.jsonl").write_text(json.dumps(Fuse(raise_on_trip=False).report()), encoding="utf-8")
     assert main(["savings", str(tmp_path / "r.jsonl")]) == 0

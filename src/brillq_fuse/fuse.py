@@ -117,6 +117,11 @@ class FuseTripped(RuntimeError):
         self.trip = trip
 
 
+def counted(number: object, word: str) -> str:
+    """``1 row`` or ``2 rows``. The number may be written already, like ``1,234``."""
+    return f"{number} {word}{'s' * (str(number) != '1')}"
+
+
 def _shown(value: float) -> str:
     return str(value) if isinstance(value, int) else f"{value:g}"
 
@@ -324,7 +329,7 @@ class Fuse:
         if tool is not None and (limit := lim.max_calls_per_tool.get(tool)) is not None:
             count = self.per_tool[tool] + running[tool] + 1
             if count > limit:
-                self._fire(Trip("calls_per_tool", f"{self.name}: {tool} would run more than {limit} times", count, limit, {"tool": tool}))
+                self._fire(Trip("calls_per_tool", f"{self.name}: {tool} would run more than {'once' if limit == 1 else f'{limit} times'}", count, limit, {"tool": tool}))
 
     def _ticket(self, name: str, keys: tuple[str, str], caller: Any) -> Ticket:
         return Ticket(name, *keys, self, next(self._moments), weakref.ref(caller))
@@ -478,7 +483,7 @@ class Fuse:
                     node._progress.learn(call, result, answer, now, own=node is fuse, may_repeat=exempt)
                     if stuck := node._progress.stuck(limit):
                         names, limit, what = stuck
-                        node._fire(Trip("no_progress", f"{node.name}: {len(names)} calls in a row {what}: {_listed(dict.fromkeys(names))}",
+                        node._fire(Trip("no_progress", f"{node.name}: {counted(len(names), 'call')} in a row {what}: {_listed(dict.fromkeys(names))}",
                                         len(names), limit, {"calls": names}))
             if not exempt:
                 fuse._count_errors(call, error, now)
@@ -638,12 +643,9 @@ class Fuse:
 
     def budget_note(self) -> str:
         """One sentence about the remaining budget, to add to the model's instructions."""
-        formats = {
-            "total_tokens": "{:,.0f} tokens", "input_tokens": "{:,.0f} input tokens",
-            "output_tokens": "{:,.0f} output tokens", "cost": "{:,.2f} in cost",
-            "seconds": "{:,.0f} seconds", "steps": "{:,.0f} model calls", "tool_calls": "{:,.0f} tool calls",
-        }
-        parts = [formats[k].format(v) for k, v in self.remaining().items()]
+        words = {"total_tokens": "token", "input_tokens": "input token", "output_tokens": "output token",
+                 "seconds": "second", "steps": "model call", "tool_calls": "tool call"}
+        parts = [f"{value:,.2f} in cost" if key == "cost" else counted(f"{value:,.0f}", words[key]) for key, value in self.remaining().items()]
         if not parts:
             return "No budget limits are set for this task."
         return "Remaining budget for this task: " + ", ".join(parts) + ". Plan to finish within it."

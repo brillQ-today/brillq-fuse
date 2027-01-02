@@ -215,7 +215,7 @@ Each fuse looks for loops in the calls that are made on it. What a sub-agent fin
 
 ```python
 system_prompt += "\n" + fuse.budget_note()
-# Remaining budget for this task: 151,250 tokens, 1.12 in cost, 24 model calls. Plan to finish within it.
+# Remaining budget for this task: 151,360 tokens, 1.91 in cost, 412 seconds, 24 model calls. Plan to finish within it.
 ```
 
 ### Watch without stopping
